@@ -1391,7 +1391,7 @@ dependencies = [
 
 [[package]]
 name = "waycast"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "clap",
  "thiserror",
@@ -1402,7 +1402,7 @@ dependencies = [
 
 [[package]]
 name = "waycast-app"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "rustix",
  "thiserror",
@@ -1415,7 +1415,7 @@ dependencies = [
 
 [[package]]
 name = "waycast-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "thiserror",
  "waycapture-core",
@@ -1423,7 +1423,7 @@ dependencies = [
 
 [[package]]
 name = "waycast-egl"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "r-egl",
  "thiserror",
@@ -1432,7 +1432,7 @@ dependencies = [
 
 [[package]]
 name = "waycast-pipewire"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "pipewire",
  "rustix",
@@ -1443,7 +1443,7 @@ dependencies = [
 
 [[package]]
 name = "waycast-vulkan"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "ash",
  "thiserror",
@@ -1452,7 +1452,7 @@ dependencies = [
 
 [[package]]
 name = "waycast-wayland"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "rustix",
  "thiserror",

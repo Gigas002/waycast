@@ -67,7 +67,8 @@ struct Shared {
     events: mpsc::Sender<Event>,
     /// The next session buffer to hand to a PipeWire buffer being added.
     next: usize,
-    /// PipeWire buffers dequeued and handed to the sink as free, by session buffer.
+    /// PipeWire buffers dequeued (handed to the sink as free, or `kept`), by session
+    /// buffer.
     held: HashMap<usize, *mut pw_sys::pw_buffer>,
     sent_node_id: bool,
     /// The buffer to send when the graph runs next.
@@ -75,6 +76,31 @@ struct Shared {
     /// Whether the stream streams: a frame queued into a paused graph is lost, so it
     /// waits in `pending` until then.
     streaming: bool,
+    /// The session buffer of the newest frame sent.
+    last: Option<usize>,
+    /// `last`'s buffer, given back by the graph and kept from the sink: a still screen sends
+    /// no other frame, so it goes again when the stream restarts.
+    kept: Option<usize>,
+    /// The stream restarted since `last` went out: the graph may have dropped it (it
+    /// pauses and restarts as a consumer links), so it goes again once `kept`.
+    resend: bool,
+}
+
+impl Shared {
+    /// Whether the graph should run: a new frame waits, or the stream restarted after one
+    /// went out. A driver's graph runs only when it triggers it, so a frame the restart
+    /// left in flight goes on, or comes back to go again, only on a run.
+    fn has_frame(&self) -> bool {
+        self.pending.is_some() || self.resend
+    }
+
+    /// The frame to send now the graph runs, if it streams.
+    fn next_frame(&mut self) -> Option<usize> {
+        if !self.streaming {
+            return None;
+        }
+        self.pending.take().or(self.kept.filter(|_| self.resend))
+    }
 }
 
 /// Runs the stream until [`Command::Stop`]; failures go to `events`.
@@ -133,6 +159,9 @@ fn stream(
         sent_node_id: false,
         pending: None,
         streaming: false,
+        last: None,
+        kept: None,
+        resend: false,
     }));
 
     let _listener = stream
@@ -141,8 +170,11 @@ fn stream(
             let shared = Rc::clone(&shared);
             move |stream, _, _, new| {
                 let streaming = matches!(new, StreamState::Streaming);
-                let resend = {
+                {
                     let mut shared = shared.borrow_mut();
+                    if streaming && !shared.streaming && shared.last.is_some() {
+                        shared.resend = true;
+                    }
                     shared.streaming = streaming;
                     match new {
                         StreamState::Error(e) => {
@@ -155,13 +187,12 @@ fn stream(
                         _ => {}
                     }
                     let _ = shared.events.send(Event::Streaming(streaming));
-                    streaming && shared.pending.is_some()
-                };
+                }
                 if streaming {
                     refill(stream, &shared);
-                }
-                if resend {
-                    let _ = stream.trigger_process();
+                    if shared.borrow().has_frame() {
+                        let _ = stream.trigger_process();
+                    }
                 }
             }
         })
@@ -185,6 +216,12 @@ fn stream(
             move |_, _, buffer| {
                 let mut shared = shared.borrow_mut();
                 shared.held.retain(|_, held| *held != buffer);
+                if shared
+                    .kept
+                    .is_some_and(|kept| !shared.held.contains_key(&kept))
+                {
+                    shared.kept = None;
+                }
                 // Buffers are added again from the first after a renegotiation.
                 shared.next = 0;
             }
@@ -193,14 +230,7 @@ fn stream(
             let shared = Rc::clone(&shared);
             move |stream, _| {
                 // A driver sends buffers from its process callback, which the trigger runs.
-                let pending = {
-                    let mut shared = shared.borrow_mut();
-                    if shared.streaming {
-                        shared.pending.take()
-                    } else {
-                        None
-                    }
-                };
+                let pending = shared.borrow_mut().next_frame();
                 if let Some(index) = pending {
                     queue(stream, &shared, index);
                 }
@@ -327,7 +357,15 @@ fn refill(stream: &pw::stream::Stream, shared: &RefCell<Shared>) {
         };
         let mut shared = shared.borrow_mut();
         shared.held.insert(index, buffer);
-        let _ = shared.events.send(Event::Free(index));
+        if shared.last == Some(index) && shared.kept.is_none() {
+            shared.kept = Some(index);
+            if shared.resend && shared.streaming {
+                drop(shared);
+                let _ = stream.trigger_process();
+            }
+        } else {
+            let _ = shared.events.send(Event::Free(index));
+        }
     }
 }
 
@@ -375,5 +413,15 @@ fn queue(stream: &pw::stream::Stream, shared: &RefCell<Shared>, index: usize) {
             (*region).region.size.height = crop.size.height;
         }
         stream.queue_raw_buffer(buffer);
+    }
+    let mut shared = shared.borrow_mut();
+    shared.last = Some(index);
+    shared.resend = false;
+    // An older frame's buffer is free again; this one's is the graph's until it gives it
+    // back.
+    if let Some(kept) = shared.kept.take()
+        && kept != index
+    {
+        let _ = shared.events.send(Event::Free(kept));
     }
 }

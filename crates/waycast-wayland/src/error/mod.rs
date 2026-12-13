@@ -23,6 +23,10 @@ pub enum Error {
     #[cfg(feature = "kwin")]
     #[error("no output named {0:?}")]
     NoOutput(String),
+    /// A region on none of the outputs.
+    #[cfg(feature = "kwin")]
+    #[error("the region misses every output")]
+    RegionMisses,
     /// The compositor stopped the session (the output went away).
     #[error("the compositor stopped the capture session")]
     Stopped,

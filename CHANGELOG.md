@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-14
+
+### Fixed
+
+- waycast-egl: dropping one `EglBackend` no longer ends the EGL display under another on the
+  same GPU in the process (EGL shares one display per GPU and doesn't count
+  `eglInitialize`); the other's read-backs failed with "EGL is not initialized", and
+  waycast's GPU tests failed about one run in three when run in parallel.
+- waycast-pipewire (`--pipewire`): the last frame goes again when the stream restarts. The
+  graph pauses and restarts as a consumer links, and a frame sent just before was lost; on
+  a still screen, the only one, so the consumer got no frame until the screen changed.
+- waycast on KWin (`kwin`): a `-G` region on no output fails with "the region misses every
+  output" and exit code 1, and one partly off the outputs is clipped to them; KWin streamed
+  the first as transparent frames and padded the second.
+- waycast on KWin (`kwin`): raw frames and `--print-format` fail with a hint, "on KDE, KWin
+  streams only with --pipewire", after the missing protocol's name.
+
 ## [0.1.2] - 2026-12-13
 
 ### Fixed

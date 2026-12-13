@@ -11,6 +11,11 @@ pub(crate) enum RunError {
     /// Connecting to the compositor failed (exit code 1).
     #[error(transparent)]
     Connect(#[from] waycast_app::ConnectError),
+    /// Raw frames (or `--print-format`) where KWin may be the compositor: it lacks
+    /// ext-image-copy-capture and streams only to PipeWire (exit code 1).
+    #[cfg(feature = "kwin")]
+    #[error("{0} (on KDE, KWin streams only with --pipewire)")]
+    NoRawCapture(waycast_app::ConnectError),
     /// The stream failed (exit code 1).
     #[error(transparent)]
     Stream(Box<dyn std::error::Error + Send + Sync>),
@@ -25,6 +30,8 @@ impl RunError {
         match self {
             Self::Usage(_) => 2,
             Self::Connect(_) | Self::Stream(_) | Self::Io(_) => 1,
+            #[cfg(feature = "kwin")]
+            Self::NoRawCapture(_) => 1,
         }
     }
 }
