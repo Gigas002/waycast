@@ -141,3 +141,25 @@ fn a_region_off_every_output_fails_with_exit_code_1() {
     assert_eq!(status.code(), Some(1));
     assert!(stderr.contains("misses every output"), "{stderr}");
 }
+
+/// Regression: raw frames on KWin failed naming only the missing protocol, not that KWin
+/// streams with `--pipewire`.
+#[test]
+fn raw_frames_point_to_pipewire() {
+    let kwin = kwin_or_skip!();
+    for args in [&[][..], &["--print-format"][..]] {
+        let out = kwin
+            .command(env!("CARGO_BIN_EXE_waycast"))
+            .args(args)
+            .output()
+            .expect("run waycast");
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(out.stdout, b"");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            stderr.contains("ext_image_copy_capture_manager_v1")
+                && stderr.contains("on KDE, KWin streams only with --pipewire"),
+            "{stderr}"
+        );
+    }
+}

@@ -52,6 +52,10 @@ pub(crate) fn run(cli: &Cli, out: &mut impl Write) -> Result<(), RunError> {
         {
             return kwin(&request, out);
         }
+        #[cfg(feature = "kwin")]
+        Err(e @ waycast_app::ConnectError::ProtocolNotFound(_)) => {
+            return Err(RunError::NoRawCapture(e));
+        }
         Err(e) => return Err(e.into()),
     };
     if cli.print_format {

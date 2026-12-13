@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - waycast on KWin (`kwin`): a `-G` region on no output fails with "the region misses every
   output" and exit code 1, and one partly off the outputs is clipped to them; KWin streamed
   the first as transparent frames and padded the second.
+- waycast on KWin (`kwin`): raw frames and `--print-format` fail with a hint, "on KDE, KWin
+  streams only with --pipewire", after the missing protocol's name.
 
 ## [0.1.2] - 2026-12-13
 
