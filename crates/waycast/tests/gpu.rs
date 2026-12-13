@@ -89,6 +89,7 @@ where
     let mut capture = WayshotConnection::from_connection(sway.connect()).unwrap();
     let request = Request {
         output: None,
+        toplevel: None,
         params: StreamParams {
             fps: NonZeroU32::new(60).unwrap(),
             cursor: false,

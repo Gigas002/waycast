@@ -7,7 +7,7 @@ use clap::Parser;
 #[cfg(test)]
 mod tests;
 
-/// Stream a Wayland output: raw frames on stdout, or a PipeWire stream.
+/// Stream a Wayland output or window: raw frames on stdout, or a PipeWire stream.
 ///
 /// Raw frames are the compositor's pixels as they are, rows packed, nothing else on
 /// stdout, at exactly --fps (the last frame repeats while the screen doesn't change).
@@ -21,6 +21,11 @@ pub(crate) struct Cli {
     /// The output to stream (`DP-1`); the first one by default.
     #[arg(short, long, value_name = "NAME")]
     pub(crate) output: Option<String>,
+
+    /// Stream a window instead, by the identifier the compositor gives it
+    /// (`wayshot --list-toplevels` lists them). A resize ends the stream.
+    #[arg(long, value_name = "IDENTIFIER", conflicts_with_all = ["output", "geometry"])]
+    pub(crate) toplevel: Option<String>,
 
     /// Frames a second: exactly this many raw frames, at most this many on PipeWire.
     #[arg(long, value_name = "N", default_value = "30")]

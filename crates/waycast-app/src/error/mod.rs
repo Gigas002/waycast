@@ -12,6 +12,12 @@ pub enum Error<E> {
     /// No output has this name.
     #[error("no output named {0:?}")]
     NoOutput(String),
+    /// No window has this identifier.
+    #[error("no window with identifier {0:?}")]
+    NoToplevel(String),
+    /// A region was asked of a window: regions are of outputs.
+    #[error("a region can't be taken of a window")]
+    RegionOfToplevel,
     /// The compositor has no outputs.
     #[error("the compositor has no outputs")]
     NoOutputs,

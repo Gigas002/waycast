@@ -5,11 +5,11 @@ use std::os::fd::BorrowedFd;
 use waycapture_wayland::testing::{ONE, Sway};
 use waycapture_wayland::{WayshotConnection, sway_or_skip};
 use waycast_core::{BufferLayout, PixelFormat, Size, format};
-use waycast_wayland::{Error, Session};
+use waycast_wayland::{Error, Session, Source};
 
 fn session(capture: &WayshotConnection) -> Session {
     let output = capture.get_all_outputs()[0].clone();
-    Session::new(capture, &output, false).expect("session")
+    Session::new(capture, Source::Output(&output), false).expect("session")
 }
 
 /// The bytes of a shm buffer's memfd.
@@ -145,4 +145,19 @@ fn two_shm_sessions() {
         session.allocate_shm(format, 1).expect("shm buffers");
         frame(&mut session, 0);
     }
+}
+
+#[test]
+fn a_window_s_session_has_the_window_s_size() {
+    let sway = sway_or_skip!(ONE);
+    let window = sway.window("waycast.session", "gray");
+    let capture = sway.wayshot();
+    let toplevel = capture
+        .get_all_toplevels()
+        .iter()
+        .find(|t| t.app_id == "waycast.session")
+        .expect("the window")
+        .clone();
+    let session = Session::new(&capture, Source::Toplevel(&toplevel), false).expect("session");
+    assert_eq!(session.constraints().size, Size::from(window.size()));
 }

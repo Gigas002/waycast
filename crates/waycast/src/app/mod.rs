@@ -31,6 +31,7 @@ fn request(cli: &Cli) -> Result<Request, RunError> {
         .transpose()?;
     Ok(Request {
         output: cli.output.clone(),
+        toplevel: cli.toplevel.clone(),
         params: StreamParams {
             fps: cli.fps,
             cursor: cli.cursor,
@@ -84,6 +85,11 @@ pub(crate) fn run(cli: &Cli, out: &mut impl Write) -> Result<(), RunError> {
 /// KWin closes the stream (or waycast is stopped). KWin paces the stream: `--fps` is unused.
 #[cfg(feature = "kwin")]
 fn kwin(request: &Request, out: &mut impl Write) -> Result<(), RunError> {
+    if request.toplevel.is_some() {
+        return Err(RunError::Usage(
+            "--toplevel needs ext-image-copy-capture, which KWin lacks".into(),
+        ));
+    }
     let target = match request.params.region {
         Some(region) => waycast_app::KWinTarget::Region(region.inner),
         None => waycast_app::KWinTarget::Output(request.output.clone()),

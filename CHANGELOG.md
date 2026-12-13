@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- waycast: `--toplevel IDENTIFIER` streams a window (raw frames or `--pipewire`) at its
+  own size, through `ext-foreign-toplevel-image-capture-source-v1`; waycast-wayland's
+  `Session::new` takes a `Source` (an output or a window).
 - waycast-egl: `EglBackend::for_render_node`, on the GPU behind a DRM node
   (EGL_EXT_device_drm), and `render_node`, the GPU a backend is on.
 - waycast: `kwin` feature, `--pipewire` on KDE passes on KWin's own screencast

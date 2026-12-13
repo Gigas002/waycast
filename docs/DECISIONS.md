@@ -240,3 +240,14 @@ older entries stay as they were written. The deploy workflows moved as they were
 **Decision** (mine): `scripts/check_crates.py` checks the use of crates the rules table
 names but another repository holds (the waycapture crates) like a member's, so the
 dependency rules still hold across repositories.
+
+## 2026-12-13 waycast streams windows
+
+**Decision** (the user's, for the xdg-desktop-portal-gigas ScreenCast portal): waycast
+streams a window as well as an output, so the portal can offer windows. `--toplevel
+IDENTIFIER` picks it by the compositor's identifier, as `wayshot --toplevel` does; a window
+takes no region, and a resize ends the stream like an output's does.
+
+**Decision** (mine): the capture session takes a `Source` (an output or a window) and binds
+the matching capture-source manager; everything after the source (constraints, buffers,
+frames, PipeWire) is shared. KWin's path has no windows: `--toplevel` there is bad usage.

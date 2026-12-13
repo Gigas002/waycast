@@ -1,13 +1,14 @@
-//! A continuous capture session on one output.
+//! A continuous capture session on one output or window.
 
 use std::time::Instant;
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
-use waycapture_wayland::{Output, WayshotConnection};
+use waycapture_wayland::{Output, TopLevel, WayshotConnection};
 use waycast_core::{BufferLayout, PixelFormat, Region, SinkBuffer, Size};
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::{Connection, EventQueue};
 use wayland_protocols::ext::image_capture_source::v1::client::{
+    ext_foreign_toplevel_image_capture_source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1,
     ext_image_capture_source_v1::ExtImageCaptureSourceV1,
     ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1,
 };
@@ -34,7 +35,33 @@ pub struct Constraints {
     pub dmabuf_formats: Vec<(u32, Vec<u64>)>,
 }
 
-/// A capture session on one output: the compositor's constraints, then frame after frame.
+/// What a session captures.
+#[derive(Debug, Clone, Copy)]
+pub enum Source<'a> {
+    /// A whole output.
+    Output(&'a Output),
+    /// A window (a foreign toplevel), at its own size.
+    Toplevel(&'a TopLevel),
+}
+
+/// The global that made the session's capture source.
+#[derive(Debug)]
+enum SourceManager {
+    Output(ExtOutputImageCaptureSourceManagerV1),
+    Toplevel(ExtForeignToplevelImageCaptureSourceManagerV1),
+}
+
+impl SourceManager {
+    fn destroy(&self) {
+        match self {
+            Self::Output(manager) => manager.destroy(),
+            Self::Toplevel(manager) => manager.destroy(),
+        }
+    }
+}
+
+/// A capture session on one output or window: the compositor's constraints, then frame
+/// after frame.
 #[derive(Debug)]
 pub struct Session {
     conn: Connection,
@@ -42,7 +69,7 @@ pub struct Session {
     state: State,
     constraints: Constraints,
     manager: ExtImageCopyCaptureManagerV1,
-    sources: ExtOutputImageCaptureSourceManagerV1,
+    sources: SourceManager,
     source: ExtImageCaptureSourceV1,
     session: ExtImageCopyCaptureSessionV1,
     shm: WlShm,
@@ -61,15 +88,15 @@ pub struct Captured {
 }
 
 impl Session {
-    /// Starts a session on `output` (with the cursor painted in when `cursor`) and waits for
+    /// Starts a session on `source` (with the cursor painted in when `cursor`) and waits for
     /// the compositor's buffer constraints.
     ///
     /// # Errors
     ///
-    /// [`Error::MissingProtocol`] without `ext-image-copy-capture-v1` or output capture
-    /// sources; [`Error::Stopped`] when the compositor stops the session at once; a
-    /// connection error.
-    pub fn new(capture: &WayshotConnection, output: &Output, cursor: bool) -> Result<Self> {
+    /// [`Error::MissingProtocol`] without `ext-image-copy-capture-v1` or capture sources of
+    /// that kind; [`Error::Stopped`] when the compositor stops the session at once (a window
+    /// that closed); a connection error.
+    pub fn new(capture: &WayshotConnection, source: Source<'_>, cursor: bool) -> Result<Self> {
         let conn = capture.conn.clone();
         let queue = conn.new_event_queue::<State>();
         let qh = queue.handle();
@@ -77,18 +104,32 @@ impl Session {
             .globals
             .bind(&qh, 1..=1, ())
             .map_err(|_| Error::MissingProtocol("ext_image_copy_capture_manager_v1"))?;
-        let sources: ExtOutputImageCaptureSourceManagerV1 =
-            match capture.globals.bind(&qh, 1..=1, ()) {
-                Ok(sources) => sources,
-                Err(_) => {
-                    manager.destroy();
-                    return Err(Error::MissingProtocol(
-                        "ext_output_image_capture_source_manager_v1",
-                    ));
-                }
-            };
+        let bound = match source {
+            Source::Output(output) => capture
+                .globals
+                .bind::<ExtOutputImageCaptureSourceManagerV1, _, _>(&qh, 1..=1, ())
+                .map(|sources| {
+                    let source = sources.create_source(&output.wl_output, &qh, ());
+                    (SourceManager::Output(sources), source)
+                })
+                .map_err(|_| "ext_output_image_capture_source_manager_v1"),
+            Source::Toplevel(toplevel) => capture
+                .globals
+                .bind::<ExtForeignToplevelImageCaptureSourceManagerV1, _, _>(&qh, 1..=1, ())
+                .map(|sources| {
+                    let source = sources.create_source(&toplevel.handle, &qh, ());
+                    (SourceManager::Toplevel(sources), source)
+                })
+                .map_err(|_| "ext_foreign_toplevel_image_capture_source_manager_v1"),
+        };
+        let (sources, source) = match bound {
+            Ok(bound) => bound,
+            Err(global) => {
+                manager.destroy();
+                return Err(Error::MissingProtocol(global));
+            }
+        };
         let shm = capture.wl_shm().clone();
-        let source = sources.create_source(&output.wl_output, &qh, ());
         let options = if cursor {
             Options::PaintCursors
         } else {

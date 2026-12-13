@@ -90,9 +90,9 @@ struct Streaming {
     node: u32,
 }
 
-/// Starts a PipeWire daemon and `waycast --pipewire` in `home`, and reads the node id it
-/// prints.
-fn stream(sway: &Sway, home: &Path) -> Streaming {
+/// Starts a PipeWire daemon and `waycast --pipewire ARGS` in `home`, and reads the node id
+/// it prints.
+fn stream(sway: &Sway, home: &Path, args: &[&str]) -> Streaming {
     let runtime = home.join("pipewire");
     std::fs::create_dir(&runtime).unwrap();
     let daemon = pipewire(&runtime);
@@ -100,6 +100,7 @@ fn stream(sway: &Sway, home: &Path) -> Streaming {
     waycast
         .env("PIPEWIRE_RUNTIME_DIR", &runtime)
         .arg("--pipewire")
+        .args(args)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
     let mut waycast = Killed(waycast.spawn().expect("run waycast"));
@@ -195,7 +196,7 @@ fn shared_memory_frames_reach_a_pipewire_consumer() {
     }
     let sway = waycapture_wayland::sway_or_skip!(ONE);
     let (_home, home) = testing::temp_home();
-    let streaming = stream(&sway, &home);
+    let streaming = stream(&sway, &home, &[]);
     assert!(streaming.node > 0);
     let caps = consume(&streaming);
     assert!(caps.contains("width=(int)1280"), "{caps}");
@@ -208,7 +209,7 @@ fn on_a_gpu_the_stream_offers_the_compositor_s_dmabufs() {
     }
     let sway = waycapture_wayland::sway_gpu_or_skip!(ONE);
     let (_home, home) = testing::temp_home();
-    let streaming = stream(&sway, &home);
+    let streaming = stream(&sway, &home, &[]);
     // The format carries the GPU buffers' DRM modifier: they go out as they are (a
     // consumer that imports dmabufs takes them; `waycast-pipewire`'s tests check that).
     let dump = pw("pw-dump", &streaming.runtime)
@@ -217,4 +218,28 @@ fn on_a_gpu_the_stream_offers_the_compositor_s_dmabufs() {
         .unwrap();
     let dump = String::from_utf8_lossy(&dump.stdout);
     assert!(dump.contains("\"modifier\""), "{dump}");
+}
+
+#[test]
+fn a_window_s_frames_reach_a_pipewire_consumer() {
+    if !tools_or_skip() {
+        return;
+    }
+    let sway = waycapture_wayland::sway_or_skip!(ONE);
+    let window = sway.window("waycast.pipewire", "gray");
+    let id = sway
+        .wayshot()
+        .get_all_toplevels()
+        .iter()
+        .find(|t| t.app_id == "waycast.pipewire")
+        .expect("the window")
+        .identifier
+        .clone();
+    let (_home, home) = testing::temp_home();
+    let streaming = stream(&sway, &home, &["--toplevel", &id]);
+    let caps = consume(&streaming);
+    assert!(
+        caps.contains(&format!("width=(int){}", window.size().0)),
+        "{caps}"
+    );
 }

@@ -4,7 +4,8 @@ use waycast_core::{Position, Region, Size};
 use wayland_client::protocol::{wl_buffer, wl_shm, wl_shm_pool};
 use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};
 use wayland_protocols::ext::image_capture_source::v1::client::{
-    ext_image_capture_source_v1, ext_output_image_capture_source_manager_v1,
+    ext_foreign_toplevel_image_capture_source_manager_v1, ext_image_capture_source_v1,
+    ext_output_image_capture_source_manager_v1,
 };
 use wayland_protocols::ext::image_copy_capture::v1::client::{
     ext_image_copy_capture_frame_v1::{self, FailureReason},
@@ -126,6 +127,7 @@ macro_rules! ignore {
 ignore!(
     ext_image_copy_capture_manager_v1::ExtImageCopyCaptureManagerV1,
     ext_output_image_capture_source_manager_v1::ExtOutputImageCaptureSourceManagerV1,
+    ext_foreign_toplevel_image_capture_source_manager_v1::ExtForeignToplevelImageCaptureSourceManagerV1,
     ext_image_capture_source_v1::ExtImageCaptureSourceV1,
     wl_shm::WlShm,
     wl_shm_pool::WlShmPool,
