@@ -110,3 +110,34 @@ fn an_unknown_output_fails() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("NOPE-9"));
 }
+
+/// Regression: KWin streamed a region on no output (transparent frames) and waycast
+/// printed its node, where other compositors fail with exit code 1.
+#[test]
+fn a_region_off_every_output_fails_with_exit_code_1() {
+    if !installed("pipewire") || !installed("pw-cli") {
+        eprintln!("skipped: no pipewire or pw-cli");
+        return;
+    }
+    let kwin = kwin_or_skip!();
+    let _daemon = pipewire(&kwin);
+    let mut child = Killed(
+        kwin.command(env!("CARGO_BIN_EXE_waycast"))
+            .args(["--pipewire", "-G", "5000,5000 100x100"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("run waycast"),
+    );
+    // A node id here is the bug: KWin made the stream.
+    let mut line = String::new();
+    BufReader::new(child.0.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    assert_eq!(line, "", "no node");
+    let status = child.0.wait().expect("wait for waycast");
+    let mut stderr = String::new();
+    std::io::Read::read_to_string(&mut child.0.stderr.take().unwrap(), &mut stderr).unwrap();
+    assert_eq!(status.code(), Some(1));
+    assert!(stderr.contains("misses every output"), "{stderr}");
+}

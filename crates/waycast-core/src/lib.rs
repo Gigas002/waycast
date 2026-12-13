@@ -16,5 +16,6 @@ pub use pacing::{Pacer, RateLimit};
 pub use port::{FrameSink, GpuBackend, Pacing, SinkBuffer};
 pub use stream::{StreamFormat, StreamParams};
 pub use waycapture_core::{
-    CoreError, LogicalRegion, OutputInfo, PixelFormat, Position, Region, Size, parse_slurp_geometry,
+    CoreError, EmbeddedRegion, LogicalRegion, OutputInfo, PixelFormat, Position, Region, Size,
+    bounding_box, parse_slurp_geometry,
 };

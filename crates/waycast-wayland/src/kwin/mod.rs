@@ -2,7 +2,7 @@
 //! PipeWire stream and names its node, which is passed on as it is.
 
 use waycapture_wayland::Output;
-use waycast_core::Region;
+use waycast_core::{EmbeddedRegion, LogicalRegion, OutputInfo, Region, bounding_box};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle};
@@ -65,6 +65,29 @@ pub(crate) fn pick<'a>(outputs: &'a [Output], name: Option<&str>) -> Result<&'a 
     }
 }
 
+/// `region` clipped to the outputs' bounding box: KWin would stream what lies beyond every
+/// output as transparent pixels (and allocate a mistyped `60000x60000`). A region spanning
+/// several outputs stays one stream, as KWin makes it.
+///
+/// # Errors
+///
+/// [`Error::RegionMisses`] when it touches no output; [`Error::NoOutput`] without outputs.
+pub(crate) fn clip(region: Region, outputs: &[OutputInfo]) -> Result<Region> {
+    let regions: Vec<_> = outputs.iter().map(|o| o.logical_region).collect();
+    let bounds = bounding_box(&regions).map_err(|_| Error::NoOutput(String::new()))?;
+    let clipped = EmbeddedRegion::new(LogicalRegion { inner: region }, bounds)
+        .ok_or(Error::RegionMisses)?
+        .logical();
+    if outputs
+        .iter()
+        .any(|o| EmbeddedRegion::new(clipped, o.logical_region).is_some())
+    {
+        Ok(clipped.inner)
+    } else {
+        Err(Error::RegionMisses)
+    }
+}
+
 impl KWinStream {
     /// Asks KWin, over the compositor of `WAYLAND_DISPLAY`, to stream `target` (with the
     /// cursor when `cursor`), and waits until it names the stream's node.
@@ -72,7 +95,8 @@ impl KWinStream {
     /// # Errors
     ///
     /// [`Error::MissingProtocol`] without `zkde_screencast_unstable_v1` (or a version with
-    /// regions, for one); [`Error::NoOutput`]; [`Error::Failed`] when KWin refuses;
+    /// regions, for one); [`Error::NoOutput`]; [`Error::RegionMisses`] for a region on no
+    /// output; [`Error::Failed`] when KWin refuses;
     /// [`Error::Stopped`] when it closes the stream at once; connection errors.
     pub fn connect(target: &KWinTarget, cursor: bool) -> Result<Self> {
         let conn = Connection::connect_to_env()
@@ -97,6 +121,8 @@ impl KWinStream {
                         "zkde_screencast_unstable_v1 version 3",
                     ));
                 }
+                let infos: Vec<_> = outputs.iter().map(|o| o.info.clone()).collect();
+                let region = clip(*region, &infos)?;
                 let scale = outputs.iter().map(|o| o.info.scale).max().unwrap_or(1);
                 screencast.stream_region(
                     region.position.x,
