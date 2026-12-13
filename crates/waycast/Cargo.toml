@@ -1,6 +1,6 @@
 [package]
 name = "waycast"
-description = "Stream a Wayland output: raw frames on stdout, or a PipeWire stream"
+description.workspace = true
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
