@@ -128,3 +128,38 @@ fn a_frame_sent_while_paused_arrives_when_the_stream_resumes() {
     let got = consumer.next().expect("the frame sent while paused");
     assert_eq!(got.bytes.as_deref(), Some(&contents[paused][..]));
 }
+
+/// Regression test: the graph pauses and restarts as a consumer links, and a frame sent
+/// just before was lost (or left in flight, with no graph run to take it): on a still
+/// screen, the only frame, so the consumer got none. The last frame goes again when the
+/// stream restarts.
+#[test]
+fn the_last_frame_goes_again_when_the_stream_restarts() {
+    let pipewire = pipewire_or_skip!();
+    let layout = layout();
+    let contents = [[0x11u8; 32], [0x22u8; 32]];
+    let fds: Vec<OwnedFd> = contents.iter().map(|c| memfd(c)).collect();
+    let buffers: Vec<SinkBuffer<'_>> = fds
+        .iter()
+        .map(|fd| SinkBuffer {
+            layout: &layout,
+            fds: vec![fd.as_fd()],
+        })
+        .collect();
+    let mut sink = PipeWireSink::new().with_remote(pipewire.socket());
+    sink.start(fps(), None, &buffers).expect("start");
+    let node = sink.node_id().expect("a node id");
+    let consumer = Consumer::connect(&pipewire, node, &layout, PixelFormat::Xrgb8888, fps());
+    let first = wait_for(|| sink.next_buffer().expect("the stream"));
+    sink.frame(first, &[]).expect("send");
+    consumer.next().expect("the first frame");
+
+    consumer.set_active(false);
+    wait_for(|| (!sink.streaming().expect("the stream")).then_some(()));
+    consumer.set_active(true);
+    let got = consumer.next().expect("the last frame again");
+    assert_eq!(got.bytes.as_deref(), Some(&contents[first][..]));
+    // Its buffer stays kept for the next restart; the other is free to capture into.
+    let next = wait_for(|| sink.next_buffer().expect("the stream"));
+    assert_ne!(next, first);
+}

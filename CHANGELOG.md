@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   same GPU in the process (EGL shares one display per GPU and doesn't count
   `eglInitialize`); the other's read-backs failed with "EGL is not initialized", and
   waycast's GPU tests failed about one run in three when run in parallel.
+- waycast-pipewire (`--pipewire`): the last frame goes again when the stream restarts. The
+  graph pauses and restarts as a consumer links, and a frame sent just before was lost; on
+  a still screen, the only one, so the consumer got no frame until the screen changed.
 
 ## [0.1.2] - 2026-12-13
 
