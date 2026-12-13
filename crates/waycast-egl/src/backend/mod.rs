@@ -4,6 +4,7 @@ use std::ffi::{CStr, c_char, c_void};
 use std::os::fd::BorrowedFd;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use r_egl as egl;
 use waycast_core::{DmabufLayout, GpuBackend, Position, Region};
@@ -26,6 +27,42 @@ const DRM_RENDER_NODE_FILE_EXT: egl::Int = 0x3377;
 
 type QueryDevices = unsafe extern "system" fn(egl::Int, *mut *mut c_void, *mut egl::Int) -> u32;
 type QueryDeviceString = unsafe extern "system" fn(*mut c_void, egl::Int) -> *const c_char;
+
+/// The displays this process initialized, with how many backends use each. EGL gives every
+/// backend on a GPU the same display and doesn't count `eglInitialize`: one backend's
+/// `eglTerminate` would end the display under the others ("EGL is not initialized").
+static USERS: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());
+
+/// Initializes `display` for one more backend.
+fn acquire(display: egl::Display) -> Result<(), Error> {
+    let mut users = USERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let key = display.as_ptr() as usize;
+    egl::API
+        .initialize(display)
+        .map_err(egl_error("eglInitialize"))?;
+    match users.iter_mut().find(|(d, _)| *d == key) {
+        Some((_, count)) => *count += 1,
+        None => users.push((key, 1)),
+    }
+    Ok(())
+}
+
+/// Lets go of `display` for one backend; the last one terminates it.
+fn release(display: egl::Display) {
+    let mut users = USERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let key = display.as_ptr() as usize;
+    if let Some(at) = users.iter().position(|(d, _)| *d == key) {
+        users[at].1 -= 1;
+        if users[at].1 == 0 {
+            users.swap_remove(at);
+            let _ = egl::API.terminate(display);
+        }
+    }
+}
 
 fn egl_error(call: &'static str) -> impl Fn(egl::Error) -> Error {
     move |e| Error::Egl {
@@ -91,9 +128,27 @@ impl EglBackend {
     }
 
     fn on((display, render_node): (egl::Display, Option<PathBuf>)) -> Result<Self, Error> {
+        acquire(display)?;
+        // Every failure lets the display go again: it may be the last user.
+        Self::set_up(display).map_or_else(
+            |e| {
+                release(display);
+                Err(e)
+            },
+            |(context, gl)| {
+                Ok(Self {
+                    display,
+                    context,
+                    gl,
+                    render_node,
+                })
+            },
+        )
+    }
+
+    /// The GL context on the initialized `display`, current on this thread.
+    fn set_up(display: egl::Display) -> Result<(egl::Context, Gl), Error> {
         let api = &egl::API;
-        api.initialize(display)
-            .map_err(egl_error("eglInitialize"))?;
         let extensions = api
             .query_string(Some(display), egl::EXTENSIONS)
             .map_err(egl_error("eglQueryString"))?
@@ -105,7 +160,6 @@ impl EglBackend {
             "EGL_KHR_no_config_context",
         ] {
             if !extensions.split(' ').any(|e| e == needed) {
-                let _ = api.terminate(display);
                 return Err(Error::Missing(needed));
             }
         }
@@ -122,23 +176,17 @@ impl EglBackend {
                 &[egl::CONTEXT_CLIENT_VERSION, 2, egl::NONE],
             )
             .map_err(egl_error("eglCreateContext"))?;
-        api.make_current(display, None, None, Some(context))
-            .map_err(egl_error("eglMakeCurrent"))?;
-        let gl = match Gl::load(|name| api.get_proc_address(name)) {
-            Ok(gl) => gl,
+        let current = api
+            .make_current(display, None, None, Some(context))
+            .map_err(egl_error("eglMakeCurrent"));
+        match current.and_then(|()| Gl::load(|name| api.get_proc_address(name))) {
+            Ok(gl) => Ok((context, gl)),
             Err(e) => {
                 let _ = api.make_current(display, None, None, None);
                 let _ = api.destroy_context(display, context);
-                let _ = api.terminate(display);
-                return Err(e);
+                Err(e)
             }
-        };
-        Ok(Self {
-            display,
-            context,
-            gl,
-            render_node,
-        })
+        }
     }
 }
 
@@ -239,7 +287,7 @@ impl Drop for EglBackend {
         let api = &egl::API;
         let _ = api.make_current(self.display, None, None, None);
         let _ = api.destroy_context(self.display, self.context);
-        let _ = api.terminate(self.display);
+        release(self.display);
     }
 }
 

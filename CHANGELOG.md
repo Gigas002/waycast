@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- waycast-egl: dropping one `EglBackend` no longer ends the EGL display under another on the
+  same GPU in the process (EGL shares one display per GPU and doesn't count
+  `eglInitialize`); the other's read-backs failed with "EGL is not initialized", and
+  waycast's GPU tests failed about one run in three when run in parallel.
+
 ## [0.1.2] - 2026-12-13
 
 ### Fixed
