@@ -1,0 +1,18 @@
+[package]
+name = "waycast-core"
+description = "waycast's domain: stream parameters, frame pacing, buffer layouts, format mapping and the ports to a GPU backend and a frame sink, without IO"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-2-Clause"
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+readme = "README.md"
+
+[dependencies]
+waycapture-core.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

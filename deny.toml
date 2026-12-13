@@ -1,0 +1,45 @@
+# cargo-deny policy (docs/ARCHITECTURE.md §10). `cargo deny check` is a quality gate.
+
+[graph]
+all-features = true
+
+[advisories]
+ignore = []
+
+[licenses]
+# Permissive licenses globally; crate-scoped exceptions are justified in docs/DECISIONS.md.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "NCSA",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.8
+exceptions = []
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = [
+    # `ash` until a release with Vulkan 1.4 (waycast-vulkan).
+    "https://github.com/ash-rs/ash",
+    # `gbm` on `drm` 0.15 until a crates.io release (waycapture-wayland).
+    "https://github.com/alterization/g",
+    # The waycapture crates, from their own repository (crates/README.md).
+    "https://github.com/gigas002/waycapture",
+]

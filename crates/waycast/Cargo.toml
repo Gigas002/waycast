@@ -1,0 +1,41 @@
+[package]
+name = "waycast"
+description = "Stream a Wayland output: raw frames on stdout, or a PipeWire stream"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-2-Clause"
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+readme = "README.md"
+
+[features]
+default = ["pipewire"]
+# `--pipewire`: publish a PipeWire stream.
+pipewire = ["waycast-app/pipewire"]
+# Read back frames the compositor offers only as dmabufs, on the GPU.
+egl = ["waycast-app/egl"]
+# Read back GPU buffers with Vulkan (EGL first when both are on).
+vulkan = ["waycast-app/vulkan"]
+# On KDE, which lacks ext-image-copy-capture, `--pipewire` passes on KWin's own screencast
+# (zkde_screencast_unstable_v1): its PipeWire node. KWin may offer it only to programs whose
+# .desktop file grants it: install data/waycast.desktop to /usr/share/applications.
+kwin = ["pipewire", "waycast-app/kwin"]
+
+[dependencies]
+waycast-app = { workspace = true, default-features = false, features = ["dmabuf"] }
+clap.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# The KWin live tests (`kwin`).
+waycapture-kwin = { workspace = true, features = ["testing"] }
+waycapture-wayland = { workspace = true, features = ["testing"] }
+
+[[bin]]
+name = "waycast"
+path = "src/main.rs"
+
+[lints]
+workspace = true

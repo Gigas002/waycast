@@ -1,0 +1,4 @@
+# Where the code doesn't follow crates/README.md yet. scripts/check_crates.py accepts
+# exactly these violations and fails on any entry that matches none.
+
+missing = []

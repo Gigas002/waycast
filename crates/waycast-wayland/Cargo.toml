@@ -1,0 +1,35 @@
+[package]
+name = "waycast-wayland"
+description = "waycast on Wayland: a continuous ext-image-copy-capture session into buffers a sink can share, with damage"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-2-Clause"
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+readme = "README.md"
+
+[features]
+default = ["dmabuf"]
+# Capture into GPU memory on the compositor's device (GBM), to pass on untouched.
+dmabuf = ["waycapture-wayland/dmabuf"]
+# KWin's own screencast (zkde_screencast_unstable_v1): its PipeWire node, passed on.
+kwin = ["dep:wayland-protocols-plasma"]
+
+[dependencies]
+waycast-core.workspace = true
+waycapture-wayland = { workspace = true, features = ["capture"] }
+wayland-client.workspace = true
+wayland-protocols = { workspace = true, default-features = false, features = ["client", "staging"] }
+rustix = { workspace = true, features = ["event", "fs"] }
+thiserror.workspace = true
+wayland-protocols-plasma = { workspace = true, optional = true }
+
+[dev-dependencies]
+waycapture-wayland = { workspace = true, features = ["capture", "testing"] }
+# Reads the captured memfd.
+rustix = { workspace = true, features = ["fs"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,12 @@
+target
+result
+*.profraw
+lcov*.info
+*.jpg
+*.jpeg
+*.png
+*.ppm
+*.qoi
+*.webp
+*.avif
+*.jxl

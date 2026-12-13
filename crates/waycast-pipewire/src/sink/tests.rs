@@ -1,0 +1,130 @@
+//! The sink against a private PipeWire daemon ([`crate::testing`]), with memfds standing in
+//! for a capture session's buffers.
+
+use std::num::NonZeroU32;
+use std::os::fd::{AsFd, OwnedFd};
+
+use crate::testing::{Consumer, wait_for};
+use crate::{Error, PipeWireSink, pipewire_or_skip};
+use pipewire::spa::sys::SPA_DATA_MemFd;
+use waycast_core::{
+    BufferLayout, FrameSink, Pacing, PixelFormat, Position, Region, ShmLayout, SinkBuffer, Size,
+};
+
+fn memfd(bytes: &[u8]) -> OwnedFd {
+    let fd = rustix::fs::memfd_create("test", rustix::fs::MemfdFlags::CLOEXEC).unwrap();
+    rustix::io::pwrite(&fd, bytes, 0).unwrap();
+    fd
+}
+
+fn layout() -> BufferLayout {
+    BufferLayout::Shm(ShmLayout {
+        size: Size::from((4, 2)),
+        stride: 16,
+        format: PixelFormat::Xrgb8888,
+    })
+}
+
+fn fps() -> NonZeroU32 {
+    NonZeroU32::new(60).unwrap()
+}
+
+#[test]
+fn shm_frames_reach_a_consumer_untouched_with_the_crop() {
+    let pipewire = pipewire_or_skip!();
+    let layout = layout();
+    let contents = [[0x11u8; 32], [0x22u8; 32]];
+    let fds: Vec<OwnedFd> = contents.iter().map(|c| memfd(c)).collect();
+    let buffers: Vec<SinkBuffer<'_>> = fds
+        .iter()
+        .map(|fd| SinkBuffer {
+            layout: &layout,
+            fds: vec![fd.as_fd()],
+        })
+        .collect();
+    let crop = Region {
+        position: Position { x: 1, y: 0 },
+        size: Size::from((2, 2)),
+    };
+    let mut sink = PipeWireSink::new().with_remote(pipewire.socket());
+    assert_eq!(sink.pacing(), Pacing::Capped);
+    sink.start(fps(), Some(crop), &buffers).expect("start");
+    let node = sink.node_id().expect("a node id");
+    let consumer = Consumer::connect(&pipewire, node, &layout, PixelFormat::Xrgb8888, fps());
+
+    for _ in 0..3 {
+        let index = wait_for(|| sink.next_buffer().expect("the stream"));
+        sink.frame(index, &[]).expect("send");
+        let got = consumer.next().expect("a frame");
+        assert_eq!(got.data_type, SPA_DATA_MemFd);
+        assert_eq!(got.stride, 16);
+        assert_eq!(got.bytes.as_deref(), Some(&contents[index][..]));
+        assert_eq!(got.crop, Some((1, 0, 2, 2)));
+    }
+}
+
+#[test]
+fn frames_before_start_are_an_error() {
+    let mut sink = PipeWireSink::new();
+    assert_eq!(sink.next_buffer(), Err(Error::NotRunning));
+    assert_eq!(sink.frame(0, &[]), Err(Error::NotRunning));
+    assert_eq!(sink.node_id(), None);
+}
+
+#[test]
+fn starting_without_buffers_is_an_error() {
+    let mut sink = PipeWireSink::new();
+    assert!(matches!(
+        sink.start(fps(), None, &[]),
+        Err(Error::Buffers(_))
+    ));
+}
+
+#[test]
+fn a_missing_daemon_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let layout = layout();
+    let fd = memfd(&[0; 32]);
+    let buffers = [SinkBuffer {
+        layout: &layout,
+        fds: vec![fd.as_fd()],
+    }];
+    let mut sink = PipeWireSink::new().with_remote(dir.path().join("pipewire-0"));
+    assert!(matches!(
+        sink.start(fps(), None, &buffers),
+        Err(Error::PipeWire(_))
+    ));
+}
+
+/// Regression test: a frame sent while the stream was paused (a consumer pausing, or
+/// settling its format after linking) went into the paused graph and was lost; on a still
+/// screen, the only frame. It must reach the consumer once the stream streams again.
+#[test]
+fn a_frame_sent_while_paused_arrives_when_the_stream_resumes() {
+    let pipewire = pipewire_or_skip!();
+    let layout = layout();
+    let contents = [[0x11u8; 32], [0x22u8; 32]];
+    let fds: Vec<OwnedFd> = contents.iter().map(|c| memfd(c)).collect();
+    let buffers: Vec<SinkBuffer<'_>> = fds
+        .iter()
+        .map(|fd| SinkBuffer {
+            layout: &layout,
+            fds: vec![fd.as_fd()],
+        })
+        .collect();
+    let mut sink = PipeWireSink::new().with_remote(pipewire.socket());
+    sink.start(fps(), None, &buffers).expect("start");
+    let node = sink.node_id().expect("a node id");
+    let consumer = Consumer::connect(&pipewire, node, &layout, PixelFormat::Xrgb8888, fps());
+    let first = wait_for(|| sink.next_buffer().expect("the stream"));
+    sink.frame(first, &[]).expect("send");
+    consumer.next().expect("the first frame");
+
+    consumer.set_active(false);
+    wait_for(|| (!sink.streaming().expect("the stream")).then_some(()));
+    let paused = wait_for(|| sink.next_buffer().expect("the stream"));
+    sink.frame(paused, &[]).expect("send");
+    consumer.set_active(true);
+    let got = consumer.next().expect("the frame sent while paused");
+    assert_eq!(got.bytes.as_deref(), Some(&contents[paused][..]));
+}

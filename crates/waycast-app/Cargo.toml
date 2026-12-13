@@ -1,0 +1,37 @@
+[package]
+name = "waycast-app"
+description = "waycast's use case: frames from a capture session, through a GPU backend only when one is needed, to a sink"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-2-Clause"
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+readme = "README.md"
+
+[features]
+default = ["dmabuf", "pipewire"]
+# Capture into GPU memory, passed through to PipeWire untouched.
+dmabuf = ["waycast-wayland/dmabuf"]
+# Publish frames as a PipeWire stream.
+pipewire = ["dep:waycast-pipewire"]
+# Read back GPU buffers with EGL when the compositor offers no shared memory.
+egl = ["dep:waycast-egl", "dmabuf"]
+# Read back GPU buffers with Vulkan when the compositor offers no shared memory.
+vulkan = ["dep:waycast-vulkan", "dmabuf"]
+# On KDE, KWin's own screencast (zkde_screencast_unstable_v1): its PipeWire node passed on.
+kwin = ["waycast-wayland/kwin"]
+
+[dependencies]
+waycast-core.workspace = true
+waycast-wayland = { workspace = true, default-features = false }
+waycast-pipewire = { workspace = true, optional = true }
+waycast-egl = { workspace = true, optional = true }
+waycast-vulkan = { workspace = true, optional = true }
+# Reads the capture session's memfds.
+rustix = { workspace = true, features = ["fs"] }
+thiserror.workspace = true
+
+[lints]
+workspace = true

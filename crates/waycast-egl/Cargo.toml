@@ -1,0 +1,19 @@
+[package]
+name = "waycast-egl"
+description = "waycast's GPU backend on EGL/GL: reads back dmabufs the CPU can't read as they are"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-2-Clause"
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+readme = "README.md"
+
+[dependencies]
+waycast-core.workspace = true
+r-egl = { workspace = true, features = ["static"] }
+thiserror.workspace = true
+
+[lints]
+workspace = true

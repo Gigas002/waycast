@@ -1,0 +1,33 @@
+[package]
+name = "waycast-pipewire"
+description = "waycast's frame sink on PipeWire: publishes a video stream, passing the compositor's dmabufs through untouched"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license = "BSD-2-Clause"
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+readme = "README.md"
+
+[features]
+# A private PipeWire daemon and a test consumer for live tests.
+testing = ["dep:tempfile", "rustix/fs"]
+
+[dependencies]
+waycast-core.workspace = true
+# `trigger_process` (PipeWire 0.3.34) drives the stream frame by frame.
+pipewire = { workspace = true, features = ["v0_3_34"] }
+thiserror.workspace = true
+# The stream's timestamps (CLOCK_MONOTONIC).
+rustix = { workspace = true, features = ["time"] }
+
+tempfile = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The private daemon and memfds standing in for a capture session's buffers.
+rustix = { workspace = true, features = ["fs"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true
