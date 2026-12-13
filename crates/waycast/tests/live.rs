@@ -126,3 +126,45 @@ fn a_bad_geometry_exits_2() {
     let out = run(&sway, &["-G", "nope"]);
     assert_eq!(out.status.code(), Some(2));
 }
+
+/// The identifier sway gives the window with `app_id`.
+fn identifier(sway: &Sway, app_id: &str) -> String {
+    sway.wayshot()
+        .get_all_toplevels()
+        .iter()
+        .find(|t| t.app_id == app_id)
+        .expect("the window")
+        .identifier
+        .clone()
+}
+
+#[test]
+fn a_window_streams_at_its_own_size() {
+    let sway = sway_or_skip!(ONE);
+    let window = sway.window("waycast.window", "gray");
+    let id = identifier(&sway, "waycast.window");
+    let (width, height) = window.size();
+    let out = run(&sway, &["--toplevel", &id, "--print-format"]);
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(
+        text(&out.stdout).starts_with(&format!("{width}x{height} ")),
+        "{}",
+        text(&out.stdout)
+    );
+    let len = (width * height * 4) as usize;
+    let frames = frames(&sway, &["--toplevel", &id], len, 1);
+    let middle = ((height / 2 * width + width / 2) * 4) as usize;
+    assert_eq!(&frames[0][middle..middle + 3], [0x80, 0x80, 0x80]);
+}
+
+#[test]
+fn an_unknown_window_fails_with_exit_code_1() {
+    let sway = sway_or_skip!(ONE);
+    let out = run(&sway, &["--toplevel", "no-such-window", "--print-format"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        text(&out.stderr).contains("no-such-window"),
+        "{}",
+        text(&out.stderr)
+    );
+}

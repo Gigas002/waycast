@@ -6,7 +6,9 @@ use waycast_core::{
     FrameSink, Pacer, Pacing, PixelFormat, RateLimit, Region, StreamFormat, StreamParams,
     buffer_crop, format,
 };
-use waycast_wayland::{Captured, Constraints, Output, Session, WayshotConnection};
+use waycast_wayland::{
+    Captured, Constraints, Output, Session, Source, TopLevel, WayshotConnection,
+};
 
 use crate::Error;
 
@@ -20,6 +22,9 @@ const STREAM_BUFFERS: usize = 4;
 pub struct Request {
     /// The output's name (`DP-1`); the first output without one.
     pub output: Option<String>,
+    /// A window's identifier (from `ext-foreign-toplevel-list`) to stream instead of an
+    /// output; it takes no region.
+    pub toplevel: Option<String>,
     /// The rate, cursor and region.
     pub params: StreamParams,
 }
@@ -42,6 +47,51 @@ fn output<E>(capture: &WayshotConnection, name: Option<&str>) -> Result<Output, 
             .cloned()
             .ok_or_else(|| Error::NoOutput(name.to_owned())),
         None => outputs.first().cloned().ok_or(Error::NoOutputs),
+    }
+}
+
+/// The window with `identifier`.
+fn toplevel<E>(capture: &WayshotConnection, identifier: &str) -> Result<TopLevel, Error<E>> {
+    capture
+        .get_all_toplevels()
+        .iter()
+        .find(|t| t.identifier == identifier)
+        .cloned()
+        .ok_or_else(|| Error::NoToplevel(identifier.to_owned()))
+}
+
+/// What `request` captures: a window, or an output.
+enum Target {
+    Output(Output),
+    Toplevel(TopLevel),
+}
+
+impl Target {
+    fn of<E>(capture: &WayshotConnection, request: &Request) -> Result<Self, Error<E>> {
+        match &request.toplevel {
+            Some(_) if request.params.region.is_some() => Err(Error::RegionOfToplevel),
+            Some(identifier) => Ok(Self::Toplevel(toplevel(capture, identifier)?)),
+            None => Ok(Self::Output(output(capture, request.output.as_deref())?)),
+        }
+    }
+
+    fn source(&self) -> Source<'_> {
+        match self {
+            Self::Output(output) => Source::Output(output),
+            Self::Toplevel(toplevel) => Source::Toplevel(toplevel),
+        }
+    }
+
+    /// The part of each frame `request` keeps: a window is kept whole.
+    fn crop<E>(
+        &self,
+        request: &Request,
+        constraints: &Constraints,
+    ) -> Result<Option<Region>, Error<E>> {
+        match self {
+            Self::Output(output) => crop(output, request, constraints),
+            Self::Toplevel(_) => Ok(None),
+        }
     }
 }
 
@@ -75,15 +125,16 @@ fn crop<E>(
 ///
 /// # Errors
 ///
-/// [`Error::NoOutput`] / [`Error::NoOutputs`]; [`Error::RegionOutside`]; a session error.
+/// [`Error::NoOutput`] / [`Error::NoOutputs`] / [`Error::NoToplevel`];
+/// [`Error::RegionOutside`] / [`Error::RegionOfToplevel`]; a session error.
 pub fn raw_stream_format<E>(
     capture: &WayshotConnection,
     request: &Request,
 ) -> Result<StreamFormat, Error<E>> {
-    let output = output(capture, request.output.as_deref())?;
-    let session = Session::new(capture, &output, request.params.cursor)?;
+    let target = Target::of(capture, request)?;
+    let session = Session::new(capture, target.source(), request.params.cursor)?;
     let constraints = session.constraints();
-    let crop = crop(&output, request, constraints)?;
+    let crop = target.crop(request, constraints)?;
     Ok(StreamFormat {
         size: crop.map_or(constraints.size, |crop| crop.size),
         format: raw_format(constraints).unwrap_or(PixelFormat::Abgr8888),
@@ -145,9 +196,9 @@ pub fn stream<S: FrameSink>(
     request: &Request,
     sink: &mut S,
 ) -> Result<(), Error<S::Error>> {
-    let output = output(capture, request.output.as_deref())?;
-    let mut session = Session::new(capture, &output, request.params.cursor)?;
-    let crop = crop(&output, request, session.constraints())?;
+    let target = Target::of(capture, request)?;
+    let mut session = Session::new(capture, target.source(), request.params.cursor)?;
+    let crop = target.crop(request, session.constraints())?;
     let pacing = sink.pacing();
     allocate(capture, &mut session, pacing)?;
     sink.start(request.params.fps, crop, &session.buffers())

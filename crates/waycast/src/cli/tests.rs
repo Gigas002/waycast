@@ -41,3 +41,11 @@ fn zero_fps_is_bad_usage() {
 fn print_format_and_pipewire_conflict() {
     assert!(parse(&["--print-format", "--pipewire"]).is_err());
 }
+
+#[test]
+fn a_window_is_read_and_takes_no_output_or_region() {
+    let cli = parse(&["--toplevel", "abc123"]).unwrap();
+    assert_eq!(cli.toplevel.as_deref(), Some("abc123"));
+    assert!(parse(&["--toplevel", "abc123", "-o", "DP-1"]).is_err());
+    assert!(parse(&["--toplevel", "abc123", "-G", "0,0 10x10"]).is_err());
+}

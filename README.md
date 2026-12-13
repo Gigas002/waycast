@@ -5,9 +5,10 @@ Screencast for Wayland compositors: raw frames or a PipeWire stream.
 It builds on [waycapture](https://github.com/gigas002/waycapture), a git dependency
 on its `master` branch.
 
-Streams an output of a Wayland desktop: raw frames on stdout, or a PipeWire stream.
+Streams an output or a window of a Wayland desktop: raw frames on stdout, or a PipeWire
+stream.
 
-`waycast [-o OUTPUT] [--fps N] [-c] [-G GEOMETRY] [--print-format] [--pipewire]`
+`waycast [-o OUTPUT | --toplevel IDENTIFIER] [--fps N] [-c] [-G GEOMETRY] [--print-format] [--pipewire]`
 
 - Raw frames (the default): the compositor's pixels as they are, rows packed, and nothing
   else on stdout, at exactly `--fps` frames a second (30 by default): the last frame
@@ -24,6 +25,11 @@ Streams an output of a Wayland desktop: raw frames on stdout, or a PipeWire stre
   each change (at most `--fps` a second) until stopped. The compositor's GPU buffers
   (dmabufs) pass through untouched when it names its GPU; shared memory goes out as memfd
   buffers. Never converted.
+
+`--toplevel IDENTIFIER` streams a window at its own size instead of an output, by the
+identifier the compositor gives it (`wayshot --list-toplevels` lists them); it takes no
+`-o` or `-G`, and a resize ends the stream like an output's does. The compositor must
+support `ext-foreign-toplevel-image-capture-source-v1` as well.
 
 `-G "X,Y WxH"` (a slurp geometry, as `waysip` prints) keeps a region: raw frames are its
 rows; PipeWire frames are whole, with a crop. Frames are never turned: on a rotated output

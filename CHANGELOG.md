@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-13
+
+### Added
+
+- waycast: `--toplevel IDENTIFIER` streams a window (raw frames or `--pipewire`) at its
+  own size, through `ext-foreign-toplevel-image-capture-source-v1`; waycast-wayland's
+  `Session::new` takes a `Source` (an output or a window).
+
+## [0.1.0] - 2026-12-13
+
 ### Added
 
 - waycast-egl: `EglBackend::for_render_node`, on the GPU behind a DRM node
