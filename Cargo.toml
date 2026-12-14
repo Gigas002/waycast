@@ -20,9 +20,9 @@ version = "0.1.3"
 edition = "2024"
 
 [workspace.dependencies]
-waycapture-core = { version = "0.1.0", git = "https://github.com/gigas002/waycapture", branch = "master" }
-waycapture-kwin = { version = "0.1.0", git = "https://github.com/gigas002/waycapture", branch = "master" }
-waycapture-wayland = { version = "0.1.0", git = "https://github.com/gigas002/waycapture", branch = "master", default-features = false }
+waycapture-core = { version = "0.2.0", git = "https://github.com/gigas002/waycapture", branch = "master" }
+waycapture-kwin = { version = "0.2.0", git = "https://github.com/gigas002/waycapture", branch = "master" }
+waycapture-wayland = { version = "0.2.0", git = "https://github.com/gigas002/waycapture", branch = "master", default-features = false }
 waycast-core = { version = "0.1.3", path = "./crates/waycast-core" }
 waycast-wayland = { version = "0.1.3", path = "./crates/waycast-wayland" }
 waycast-pipewire = { version = "0.1.3", path = "./crates/waycast-pipewire" }

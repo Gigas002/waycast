@@ -7,7 +7,7 @@ use waycast_core::{
     buffer_crop, format,
 };
 use waycast_wayland::{
-    Captured, Constraints, Output, Session, Source, TopLevel, WayshotConnection,
+    CaptureConnection, Captured, Constraints, Output, Session, Source, TopLevel,
 };
 
 use crate::Error;
@@ -34,11 +34,11 @@ pub struct Request {
 /// # Errors
 ///
 /// When there is no Wayland compositor or it lacks the capture protocols.
-pub fn connect() -> Result<WayshotConnection, waycast_wayland::ConnectError> {
-    WayshotConnection::new()
+pub fn connect() -> Result<CaptureConnection, waycast_wayland::ConnectError> {
+    CaptureConnection::new()
 }
 
-fn output<E>(capture: &WayshotConnection, name: Option<&str>) -> Result<Output, Error<E>> {
+fn output<E>(capture: &CaptureConnection, name: Option<&str>) -> Result<Output, Error<E>> {
     let outputs = capture.get_all_outputs();
     match name {
         Some(name) => outputs
@@ -51,7 +51,7 @@ fn output<E>(capture: &WayshotConnection, name: Option<&str>) -> Result<Output, 
 }
 
 /// The window with `identifier`.
-fn toplevel<E>(capture: &WayshotConnection, identifier: &str) -> Result<TopLevel, Error<E>> {
+fn toplevel<E>(capture: &CaptureConnection, identifier: &str) -> Result<TopLevel, Error<E>> {
     capture
         .get_all_toplevels()
         .iter()
@@ -67,7 +67,7 @@ enum Target {
 }
 
 impl Target {
-    fn of<E>(capture: &WayshotConnection, request: &Request) -> Result<Self, Error<E>> {
+    fn of<E>(capture: &CaptureConnection, request: &Request) -> Result<Self, Error<E>> {
         match &request.toplevel {
             Some(_) if request.params.region.is_some() => Err(Error::RegionOfToplevel),
             Some(identifier) => Ok(Self::Toplevel(toplevel(capture, identifier)?)),
@@ -128,7 +128,7 @@ fn crop<E>(
 /// [`Error::NoOutput`] / [`Error::NoOutputs`] / [`Error::NoToplevel`];
 /// [`Error::RegionOutside`] / [`Error::RegionOfToplevel`]; a session error.
 pub fn raw_stream_format<E>(
-    capture: &WayshotConnection,
+    capture: &CaptureConnection,
     request: &Request,
 ) -> Result<StreamFormat, Error<E>> {
     let target = Target::of(capture, request)?;
@@ -145,7 +145,7 @@ pub fn raw_stream_format<E>(
 /// Makes the session's buffers: GPU memory for a sink that takes it as it is (PipeWire),
 /// shared memory for raw frames, each falling back to the other.
 fn allocate<E>(
-    capture: &mut WayshotConnection,
+    capture: &mut CaptureConnection,
     session: &mut Session,
     pacing: Pacing,
 ) -> Result<(), Error<E>> {
@@ -173,13 +173,13 @@ fn allocate<E>(
 
 /// GPU buffers, when the compositor names its GPU and offers a dmabuf format.
 #[cfg(feature = "dmabuf")]
-fn allocate_gpu(capture: &mut WayshotConnection, session: &mut Session, count: usize) -> bool {
+fn allocate_gpu(capture: &mut CaptureConnection, session: &mut Session, count: usize) -> bool {
     matches!(capture.use_compositor_dmabuf(), Ok(true))
         && session.allocate_dmabuf(capture, count).is_ok()
 }
 
 #[cfg(not(feature = "dmabuf"))]
-fn allocate_gpu(_: &mut WayshotConnection, _: &mut Session, _: usize) -> bool {
+fn allocate_gpu(_: &mut CaptureConnection, _: &mut Session, _: usize) -> bool {
     false
 }
 
@@ -192,7 +192,7 @@ fn allocate_gpu(_: &mut WayshotConnection, _: &mut Session, _: usize) -> bool {
 /// [`Error::Sink`] when the sink fails (a closed pipe ends a raw stream this way); a
 /// session error, such as the frame size changing.
 pub fn stream<S: FrameSink>(
-    capture: &mut WayshotConnection,
+    capture: &mut CaptureConnection,
     request: &Request,
     sink: &mut S,
 ) -> Result<(), Error<S::Error>> {

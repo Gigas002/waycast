@@ -11,8 +11,8 @@ use std::rc::Rc;
 use waycapture_wayland::sway_gpu_or_skip;
 use waycapture_wayland::testing::ONE;
 use waycast_app::{
-    FrameSink, GpuBackend, Pacing, RawSink, Region, Request, SinkBuffer, StreamParams,
-    WayshotConnection, stream,
+    CaptureConnection, FrameSink, GpuBackend, Pacing, RawSink, Region, Request, SinkBuffer,
+    StreamParams, stream,
 };
 
 /// What the sink wrote, kept by the test.
@@ -86,7 +86,7 @@ fn read_back<G: GpuBackend>(sway: &waycapture_wayland::testing::Sway, gpu: G)
 where
     G::Error: std::fmt::Display,
 {
-    let mut capture = WayshotConnection::from_connection(sway.connect()).unwrap();
+    let mut capture = CaptureConnection::from_connection(sway.connect()).unwrap();
     let request = Request {
         output: None,
         toplevel: None,
@@ -151,7 +151,7 @@ fn a_dmabuf_is_read_back_through_vulkan() {
 
 /// The render node `sway` renders on, as the compositor names it to waycast.
 fn compositor_node(sway: &waycapture_wayland::testing::Sway) -> std::path::PathBuf {
-    let mut capture = WayshotConnection::from_connection(sway.connect()).unwrap();
+    let mut capture = CaptureConnection::from_connection(sway.connect()).unwrap();
     let node = waycast_app::compositor_render_node(&mut capture).expect("a GPU sway names it");
     assert_eq!(
         Some(&node),

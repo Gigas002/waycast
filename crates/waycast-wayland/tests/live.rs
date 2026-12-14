@@ -3,11 +3,11 @@
 use std::os::fd::BorrowedFd;
 
 use waycapture_wayland::testing::{ONE, Sway};
-use waycapture_wayland::{WayshotConnection, sway_or_skip};
+use waycapture_wayland::{CaptureConnection, sway_or_skip};
 use waycast_core::{BufferLayout, PixelFormat, Size, format};
 use waycast_wayland::{Error, Session, Source};
 
-fn session(capture: &WayshotConnection) -> Session {
+fn session(capture: &CaptureConnection) -> Session {
     let output = capture.get_all_outputs()[0].clone();
     Session::new(capture, Source::Output(&output), false).expect("session")
 }
@@ -28,7 +28,7 @@ fn shm_format(session: &Session) -> PixelFormat {
 #[test]
 fn a_session_announces_the_output_s_size_and_shm_formats() {
     let sway = sway_or_skip!(ONE);
-    let capture = sway.wayshot();
+    let capture = sway.capture();
     let session = session(&capture);
     let constraints = session.constraints();
     assert_eq!(constraints.size, Size::from((1280, 720)));
@@ -47,7 +47,7 @@ fn frame(session: &mut Session, index: usize) -> waycast_wayland::Captured {
 #[test]
 fn frames_come_into_the_buffer_asked_for_with_their_damage() {
     let sway: Sway = sway_or_skip!(ONE);
-    let capture = sway.wayshot();
+    let capture = sway.capture();
     let mut session = session(&capture);
     let format = shm_format(&session);
     session.allocate_shm(format, 2).expect("buffers");
@@ -77,7 +77,7 @@ fn frames_come_into_the_buffer_asked_for_with_their_damage() {
 #[test]
 fn a_format_the_compositor_does_not_accept_is_an_error() {
     let sway = sway_or_skip!(ONE);
-    let capture = sway.wayshot();
+    let capture = sway.capture();
     let mut session = session(&capture);
     let Some(missing) = format::ALL
         .into_iter()
@@ -95,7 +95,7 @@ fn a_format_the_compositor_does_not_accept_is_an_error() {
 #[test]
 fn frames_come_into_gpu_buffers_on_a_gpu_sway() {
     let sway = waycapture_wayland::sway_gpu_or_skip!(ONE);
-    let mut capture = sway.wayshot();
+    let mut capture = sway.capture();
     assert!(capture.use_compositor_dmabuf().expect("the device"));
     let mut session = session(&capture);
     session.allocate_dmabuf(&capture, 2).expect("GPU buffers");
@@ -138,7 +138,7 @@ fn sessions_use_the_connection_s_wl_shm() {
 #[test]
 #[ignore = "helper run by sessions_use_the_connection_s_wl_shm"]
 fn two_shm_sessions() {
-    let capture = WayshotConnection::new().expect("connect to the private sway");
+    let capture = CaptureConnection::new().expect("connect to the private sway");
     for _ in 0..2 {
         let mut session = session(&capture);
         let format = shm_format(&session);
@@ -151,7 +151,7 @@ fn two_shm_sessions() {
 fn a_window_s_session_has_the_window_s_size() {
     let sway = sway_or_skip!(ONE);
     let window = sway.window("waycast.session", "gray");
-    let capture = sway.wayshot();
+    let capture = sway.capture();
     let toplevel = capture
         .get_all_toplevels()
         .iter()

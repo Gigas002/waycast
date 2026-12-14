@@ -228,7 +228,7 @@ fn a_window_s_frames_reach_a_pipewire_consumer() {
     let sway = waycapture_wayland::sway_or_skip!(ONE);
     let window = sway.window("waycast.pipewire", "gray");
     let id = sway
-        .wayshot()
+        .capture()
         .get_all_toplevels()
         .iter()
         .find(|t| t.app_id == "waycast.pipewire")

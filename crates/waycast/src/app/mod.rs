@@ -112,19 +112,19 @@ fn boxed<E: std::error::Error + Send + Sync + 'static>(e: E) -> RunError {
 /// The GPU to read back dmabufs with, when built with `egl` and one opens: the
 /// compositor's.
 #[cfg(feature = "egl")]
-fn gpu(capture: &mut waycast_app::WayshotConnection) -> Option<waycast_app::EglBackend> {
+fn gpu(capture: &mut waycast_app::CaptureConnection) -> Option<waycast_app::EglBackend> {
     waycast_app::egl_backend(waycast_app::compositor_render_node(capture).as_deref()).ok()
 }
 
 /// The GPU to read back dmabufs with, when built with `vulkan` (and not `egl`) and one
 /// opens: the compositor's.
 #[cfg(all(feature = "vulkan", not(feature = "egl")))]
-fn gpu(capture: &mut waycast_app::WayshotConnection) -> Option<waycast_app::VulkanBackend> {
+fn gpu(capture: &mut waycast_app::CaptureConnection) -> Option<waycast_app::VulkanBackend> {
     waycast_app::vulkan_backend(waycast_app::compositor_render_node(capture).as_deref()).ok()
 }
 
 #[cfg(not(any(feature = "egl", feature = "vulkan")))]
-fn gpu(_: &mut waycast_app::WayshotConnection) -> Option<waycast_app::NoGpu> {
+fn gpu(_: &mut waycast_app::CaptureConnection) -> Option<waycast_app::NoGpu> {
     None
 }
 

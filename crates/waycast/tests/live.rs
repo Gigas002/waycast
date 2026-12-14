@@ -129,7 +129,7 @@ fn a_bad_geometry_exits_2() {
 
 /// The identifier sway gives the window with `app_id`.
 fn identifier(sway: &Sway, app_id: &str) -> String {
-    sway.wayshot()
+    sway.capture()
         .get_all_toplevels()
         .iter()
         .find(|t| t.app_id == app_id)

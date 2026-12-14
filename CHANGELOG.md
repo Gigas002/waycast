@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Dependency requirements name only the major version (`clap = "4"`, not `"4.6"`).
+- On waycapture 0.2, whose API names no consumer (`CaptureConnection`, …). Live tests run
+  when `WAYCAPTURE_LIVE_TESTS=1` (was `WAYSHOT_LIVE_TESTS` or `WAYSIP_LIVE_TESTS`).
 
 ## [0.1.3] - 2026-12-14
 
