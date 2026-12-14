@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dependency requirements name only the major version (`clap = "4"`, not `"4.6"`).
+
 ## [0.1.3] - 2026-12-14
 
 ### Fixed
