@@ -251,3 +251,13 @@ takes no region, and a resize ends the stream like an output's does.
 **Decision** (mine): the capture session takes a `Source` (an output or a window) and binds
 the matching capture-source manager; everything after the source (constraints, buffers,
 frames, PipeWire) is shared. KWin's path has no windows: `--toplevel` there is bad usage.
+
+## 2026-12-14 Review fixes: major-only versions, waycapture 0.2, changelog
+
+**Decisions** (the user's, from their review and a QA): dependencies name only their major
+version (`clap = "4"`); a `0.x` version keeps its minor. waycapture 0.2's API names no
+consumer, and waycast follows (`CaptureConnection`, `Sway::capture`, one live-test switch
+`WAYCAPTURE_LIVE_TESTS`). The changelog keeps only waycast's own releases from 0.1.0. A TODO in waycast-pipewire
+tracks `pipewire-native`, a pure-Rust PipeWire client. **Why**:
+the user's review. **Cost**: a minor release (0.2.0), as waycapture's API broke.
+

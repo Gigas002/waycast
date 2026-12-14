@@ -6,10 +6,9 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  # Live tests start their own private headless sway; missing sway (or, for waysip, grim)
+  # Live tests start their own private headless sway; missing sway
   # is a failure here.
-  WAYSHOT_LIVE_TESTS: "1"
-  WAYSIP_LIVE_TESTS: "1"
+  WAYCAPTURE_LIVE_TESTS: "1"
 
 permissions:
   contents: read

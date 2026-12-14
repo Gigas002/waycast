@@ -22,12 +22,9 @@ use waycast_core::{BufferLayout, PixelFormat};
 
 use crate::params;
 
-/// Whether live tests must run rather than skip: `WAYSHOT_LIVE_TESTS=1` or
-/// `WAYSIP_LIVE_TESTS=1`, as in CI.
+/// Whether live tests must run rather than skip: `WAYCAPTURE_LIVE_TESTS=1`, as in CI.
 pub fn live_tests_required() -> bool {
-    ["WAYSHOT_LIVE_TESTS", "WAYSIP_LIVE_TESTS"]
-        .iter()
-        .any(|name| std::env::var_os(name).is_some_and(|v| v == "1"))
+    std::env::var_os("WAYCAPTURE_LIVE_TESTS").is_some_and(|v| v == "1")
 }
 
 /// Polls `f` until it returns `Some`, for up to 10 seconds.

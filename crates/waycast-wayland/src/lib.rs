@@ -14,4 +14,4 @@ pub use error::{Error, Result};
 pub use kwin::{KWinStream, KWinTarget};
 pub use session::{Captured, Constraints, Session, Source};
 /// The connection, outputs and windows a session starts from.
-pub use waycapture_wayland::{Error as ConnectError, Output, TopLevel, WayshotConnection};
+pub use waycapture_wayland::{CaptureConnection, Error as ConnectError, Output, TopLevel};

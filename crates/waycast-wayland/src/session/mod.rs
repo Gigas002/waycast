@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
-use waycapture_wayland::{Output, TopLevel, WayshotConnection};
+use waycapture_wayland::{CaptureConnection, Output, TopLevel};
 use waycast_core::{BufferLayout, PixelFormat, Region, SinkBuffer, Size};
 use wayland_client::protocol::wl_shm::WlShm;
 use wayland_client::{Connection, EventQueue};
@@ -96,7 +96,7 @@ impl Session {
     /// [`Error::MissingProtocol`] without `ext-image-copy-capture-v1` or capture sources of
     /// that kind; [`Error::Stopped`] when the compositor stops the session at once (a window
     /// that closed); a connection error.
-    pub fn new(capture: &WayshotConnection, source: Source<'_>, cursor: bool) -> Result<Self> {
+    pub fn new(capture: &CaptureConnection, source: Source<'_>, cursor: bool) -> Result<Self> {
         let conn = capture.conn.clone();
         let queue = conn.new_event_queue::<State>();
         let qh = queue.handle();
@@ -184,14 +184,14 @@ impl Session {
 
     /// Makes `count` GPU buffers to capture into, in the first dmabuf format the compositor
     /// offers that waycast knows, replacing any buffers made before. `capture` needs a
-    /// dmabuf device ([`WayshotConnection::use_compositor_dmabuf`]).
+    /// dmabuf device ([`CaptureConnection::use_compositor_dmabuf`]).
     ///
     /// # Errors
     ///
     /// [`Error::NoDmabufFormat`] when no offered format is one waycast knows;
     /// [`Error::Dmabuf`] when the memory can't be allocated.
     #[cfg(feature = "dmabuf")]
-    pub fn allocate_dmabuf(&mut self, capture: &WayshotConnection, count: usize) -> Result<()> {
+    pub fn allocate_dmabuf(&mut self, capture: &CaptureConnection, count: usize) -> Result<()> {
         let (fourcc, modifiers) = self
             .constraints
             .dmabuf_formats

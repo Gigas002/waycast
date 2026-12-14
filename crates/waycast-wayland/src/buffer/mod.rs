@@ -3,7 +3,7 @@
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 
 #[cfg(feature = "dmabuf")]
-use waycapture_wayland::{DmabufBuffer, WayshotConnection};
+use waycapture_wayland::{CaptureConnection, DmabufBuffer};
 use waycast_core::{BufferLayout, PixelFormat, ShmLayout, Size, format};
 #[cfg(feature = "dmabuf")]
 use waycast_core::{DmabufLayout, Plane};
@@ -81,7 +81,7 @@ impl Buffer {
     /// GPU memory of `size` in `fourcc`, laid out with one of `modifiers`.
     #[cfg(feature = "dmabuf")]
     pub(crate) fn dmabuf(
-        capture: &WayshotConnection,
+        capture: &CaptureConnection,
         size: Size,
         fourcc: u32,
         modifiers: &[u64],

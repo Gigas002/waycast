@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 #[cfg(feature = "dmabuf")]
-use waycast_wayland::WayshotConnection;
+use waycast_wayland::CaptureConnection;
 
 #[cfg(all(test, any(feature = "egl", feature = "vulkan")))]
 mod tests;
@@ -12,7 +12,7 @@ mod tests;
 /// The render node of the GPU the compositor renders on, when it names one (not a software
 /// renderer). Asks the compositor once; the connection then allocates GPU buffers there.
 #[cfg(feature = "dmabuf")]
-pub fn compositor_render_node(capture: &mut WayshotConnection) -> Option<PathBuf> {
+pub fn compositor_render_node(capture: &mut CaptureConnection) -> Option<PathBuf> {
     if !matches!(capture.use_compositor_dmabuf(), Ok(true)) {
         return None;
     }
