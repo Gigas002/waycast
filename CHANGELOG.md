@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On waycapture 0.2, whose API names no consumer (`CaptureConnection`, …). Live tests run
   when `WAYCAPTURE_LIVE_TESTS=1` (was `WAYSHOT_LIVE_TESTS` or `WAYSIP_LIVE_TESTS`).
 
+### Fixed
+
+- waycast-app: a raw stream whose dmabuf read-back fails says why (the GPU backend's
+  error), not only "reading the dmabuf back failed".
+
 ## [0.1.3] - 2026-12-14
 
 ### Fixed

@@ -68,7 +68,10 @@ impl<W: Write, G: GpuBackend> RawSink<W, G> {
     }
 
     /// Reads buffer `index`'s frame into `self.frame`, packed and cropped.
-    fn read(&mut self, index: usize) -> std::io::Result<()> {
+    fn read(&mut self, index: usize) -> std::io::Result<()>
+    where
+        G::Error: std::fmt::Display,
+    {
         let Some((layout, fds)) = self.buffers.get(index) else {
             return Err(std::io::Error::other(format!("no buffer {index}")));
         };
@@ -99,7 +102,9 @@ impl<W: Write, G: GpuBackend> RawSink<W, G> {
                 let mut frame = std::mem::take(&mut self.frame);
                 let result = self.gpu.read_back(dmabuf, &fds, crop, &mut frame);
                 self.frame = frame;
-                result.map_err(|_| std::io::Error::other("reading the dmabuf back failed"))?;
+                result.map_err(|e| {
+                    std::io::Error::other(format!("reading the dmabuf back failed: {e}"))
+                })?;
             }
         }
         self.read = Some(index);
@@ -107,7 +112,10 @@ impl<W: Write, G: GpuBackend> RawSink<W, G> {
     }
 }
 
-impl<W: Write, G: GpuBackend> FrameSink for RawSink<W, G> {
+impl<W: Write, G: GpuBackend> FrameSink for RawSink<W, G>
+where
+    G::Error: std::fmt::Display,
+{
     type Error = std::io::Error;
 
     fn pacing(&self) -> Pacing {

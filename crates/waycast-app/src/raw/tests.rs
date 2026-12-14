@@ -111,7 +111,11 @@ fn a_dmabuf_without_a_gpu_backend_is_an_error() {
         }],
     )
     .unwrap();
-    assert!(sink.frame(0, &[]).is_err());
+    let error = sink.frame(0, &[]).unwrap_err().to_string();
+    assert!(
+        error.ends_with(": reading a dmabuf back needs a GPU backend"),
+        "{error}"
+    );
 }
 
 #[test]
