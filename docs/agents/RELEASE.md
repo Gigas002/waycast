@@ -21,7 +21,7 @@ waycapture-core = { version = "1.8.0", path = "./crates/waycapture-core" }
 waycapture-wayland = { version = "1.8.0", path = "./crates/waycapture-wayland", default-features = false }
 ```
 
-Then `cargo build` (which updates `Cargo.lock`), `scripts/gates.sh`, and commit
+Then `cargo build` (which updates `Cargo.lock`), `scripts/gates.sh quick`, and commit
 `chore: bump crates to X.Y.Z` with `Cargo.toml` and `Cargo.lock`.
 
 ## 2. Changelog
