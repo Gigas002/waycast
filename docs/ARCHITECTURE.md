@@ -462,11 +462,12 @@ Recurring defects found by audits of projects built this way. Check new code aga
 ### 10.1 Latest versions
 
 Use the latest stable release of every dependency; versions live in
-`[workspace.dependencies]`. A version names only its major (`clap = "4"`, not
-`"4.6"`; `smithay-client-toolkit = "0.21"`, as `0.x` minors are majors): `Cargo.lock` pins
-the release built. Dependabot proposes all updates in one weekly pull request
-(one for Cargo, one for GitHub Actions); apply it once CI passes, fixing what a major
-breaks in the same pull request.
+`[workspace.dependencies]`. A version names only its major (`clap = "4"`, not `"4.6"`;
+`smithay-client-toolkit = "0.21"`, as `0.x` minors are majors): `Cargo.lock` pins the
+release built. Every job starts with `cargo update`, committed on its own as `chore: bump
+deps` when `Cargo.lock` changes. Dependabot proposes all updates in one weekly pull
+request (one for Cargo, one for GitHub Actions); apply it once CI passes, fixing what a
+major breaks in the same pull request.
 
 ### 10.2 Active crates only
 
