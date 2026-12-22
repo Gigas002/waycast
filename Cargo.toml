@@ -20,15 +20,15 @@ version = "0.2.0"
 edition = "2024"
 
 [workspace.dependencies]
-waycapture-core = { version = "0.2.0", git = "https://github.com/gigas002/waycapture", branch = "master" }
-waycapture-kwin = { version = "0.2.0", git = "https://github.com/gigas002/waycapture", branch = "master" }
-waycapture-wayland = { version = "0.2.0", git = "https://github.com/gigas002/waycapture", branch = "master", default-features = false }
-waycast-core = { version = "0.2.0", path = "./crates/waycast-core" }
-waycast-wayland = { version = "0.2.0", path = "./crates/waycast-wayland" }
-waycast-pipewire = { version = "0.2.0", path = "./crates/waycast-pipewire" }
-waycast-egl = { version = "0.2.0", path = "./crates/waycast-egl" }
-waycast-vulkan = { version = "0.2.0", path = "./crates/waycast-vulkan" }
-waycast-app = { version = "0.2.0", path = "./crates/waycast-app", default-features = false }
+waycapture-core = { version = "0.2", git = "https://github.com/gigas002/waycapture", branch = "master" }
+waycapture-kwin = { version = "0.2", git = "https://github.com/gigas002/waycapture", branch = "master" }
+waycapture-wayland = { version = "0.2", git = "https://github.com/gigas002/waycapture", branch = "master", default-features = false }
+waycast-core = { version = "0.2", path = "./crates/waycast-core" }
+waycast-wayland = { version = "0.2", path = "./crates/waycast-wayland" }
+waycast-pipewire = { version = "0.2", path = "./crates/waycast-pipewire" }
+waycast-egl = { version = "0.2", path = "./crates/waycast-egl" }
+waycast-vulkan = { version = "0.2", path = "./crates/waycast-vulkan" }
+waycast-app = { version = "0.2", path = "./crates/waycast-app", default-features = false }
 clap = { version = "4", features = ["derive"] }
 pipewire = "0.10"
 r-egl = "0.7"
