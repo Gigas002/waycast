@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- waycast (`--pipewire`): a consumer that can't import the GPU's buffers (isocast, a plain
+  `pipewiresrc`) gets shared memory; it failed with "no more input formats". The stream
+  offers both kinds, GPU buffers first.
+
 ## [0.2.0] - 2026-12-14
 
 ### Changed
