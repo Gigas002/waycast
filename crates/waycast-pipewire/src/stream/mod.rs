@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::num::NonZeroU32;
+use std::ops::Range;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -20,6 +21,16 @@ use waycast_core::{BufferLayout, PixelFormat, Region};
 
 use crate::params;
 
+/// A format to offer, and the session buffers that carry it.
+pub(crate) struct Offer {
+    /// Whether the buffers are dmabufs (shm otherwise).
+    pub(crate) dmabuf: bool,
+    /// Their pixel format.
+    pub(crate) format: PixelFormat,
+    /// Their indices.
+    pub(crate) buffers: Range<usize>,
+}
+
 /// What the stream needs to start.
 pub(crate) struct Setup {
     /// The PipeWire socket; the user's without one.
@@ -30,8 +41,8 @@ pub(crate) struct Setup {
     pub(crate) fps: NonZeroU32,
     /// The part of each frame to show, as crop meta.
     pub(crate) crop: Option<Region>,
-    /// The buffers' pixel format.
-    pub(crate) format: PixelFormat,
+    /// The formats to offer, the preferred one first.
+    pub(crate) offers: Vec<Offer>,
     /// The capture session's buffers and their fds, duplicated for this thread.
     pub(crate) buffers: Vec<(BufferLayout, Vec<OwnedFd>)>,
 }
@@ -54,6 +65,8 @@ pub(crate) enum Event {
     NodeId(u32),
     /// Buffer `index` is free to capture into.
     Free(usize),
+    /// Buffer `index` left the stream (a new format was settled): not free any more.
+    Gone(usize),
     /// The stream started (`true`) or stopped streaming: consumers take frames only while
     /// it streams.
     Streaming(bool),
@@ -65,7 +78,9 @@ pub(crate) enum Event {
 struct Shared {
     setup: Setup,
     events: mpsc::Sender<Event>,
-    /// The next session buffer to hand to a PipeWire buffer being added.
+    /// The session buffers of the format the consumer settled on.
+    active: Range<usize>,
+    /// The next of `active` to hand to a PipeWire buffer being added.
     next: usize,
     /// PipeWire buffers dequeued (handed to the sink as free, or `kept`), by session
     /// buffer.
@@ -92,6 +107,16 @@ impl Shared {
     /// left in flight goes on, or comes back to go again, only on a run.
     fn has_frame(&self) -> bool {
         self.pending.is_some() || self.resend
+    }
+
+    /// Switches to the session buffers of the format settled on, forgetting the frames in
+    /// others: they can't go out in this format.
+    fn activate(&mut self, buffers: Range<usize>) {
+        self.pending = self.pending.filter(|index| buffers.contains(index));
+        self.last = self.last.filter(|index| buffers.contains(index));
+        self.resend &= self.last.is_some();
+        self.active = buffers;
+        self.next = 0;
     }
 
     /// The frame to send now the graph runs, if it streams.
@@ -138,11 +163,14 @@ fn stream(
             *pw::keys::NODE_NAME => setup.name.clone(),
         },
     )?;
-    let Some((first, _)) = setup.buffers.first() else {
-        return Ok(());
-    };
-    let format_pod = params::format(first, setup.format, setup.fps);
-    let buffers_pod = params::buffers(first, setup.buffers.len());
+    let format_pods: Vec<Vec<u8>> = setup
+        .offers
+        .iter()
+        .filter_map(|offer| {
+            let (layout, _) = setup.buffers.get(offer.buffers.start)?;
+            Some(params::format(layout, offer.format, setup.fps))
+        })
+        .collect();
     let header_pod = params::meta(
         spa_sys::SPA_META_Header,
         std::mem::size_of::<spa_sys::spa_meta_header>(),
@@ -154,6 +182,7 @@ fn stream(
     let shared = Rc::new(RefCell::new(Shared {
         setup,
         events,
+        active: 0..0,
         next: 0,
         held: HashMap::new(),
         sent_node_id: false,
@@ -196,16 +225,37 @@ fn stream(
                 }
             }
         })
-        .param_changed(move |stream, _, id, param| {
-            if id != spa::param::ParamType::Format.as_raw() || param.is_none() {
-                return;
+        .param_changed({
+            let shared = Rc::clone(&shared);
+            move |stream, _, id, param| {
+                let Some(param) = param else {
+                    return;
+                };
+                if id != spa::param::ParamType::Format.as_raw() {
+                    return;
+                }
+                let dmabuf = params::is_dmabuf(param);
+                let buffers_pod = {
+                    let mut shared = shared.borrow_mut();
+                    let setup = &shared.setup;
+                    let Some(offer) = setup.offers.iter().find(|offer| offer.dmabuf == dmabuf)
+                    else {
+                        return;
+                    };
+                    let buffers = offer.buffers.clone();
+                    let Some((layout, _)) = setup.buffers.get(buffers.start) else {
+                        return;
+                    };
+                    let pod = params::buffers(layout, buffers.len());
+                    shared.activate(buffers);
+                    pod
+                };
+                let mut pods: Vec<&Pod> = [&buffers_pod, &header_pod, &crop_pod]
+                    .into_iter()
+                    .filter_map(|bytes| Pod::from_bytes(bytes))
+                    .collect();
+                let _ = stream.update_params(&mut pods);
             }
-            let pods: Vec<&Pod> = [&buffers_pod, &header_pod, &crop_pod]
-                .into_iter()
-                .filter_map(|bytes| Pod::from_bytes(bytes))
-                .collect();
-            let mut pods = pods;
-            let _ = stream.update_params(&mut pods);
         })
         .add_buffer({
             let shared = Rc::clone(&shared);
@@ -216,6 +266,13 @@ fn stream(
             move |_, _, buffer| {
                 let mut shared = shared.borrow_mut();
                 shared.held.retain(|_, held| *held != buffer);
+                #[allow(unsafe_code)]
+                // SAFETY: PipeWire calls `remove_buffer` with a live `pw_buffer`;
+                // `user_data` is what `add_buffer` stored, or null.
+                let index = unsafe { (*buffer).user_data as usize };
+                if let Some(index) = index.checked_sub(1) {
+                    let _ = shared.events.send(Event::Gone(index));
+                }
                 if shared
                     .kept
                     .is_some_and(|kept| !shared.held.contains_key(&kept))
@@ -239,14 +296,18 @@ fn stream(
         })
         .register()?;
 
-    let Some(format) = Pod::from_bytes(&format_pod) else {
+    let mut formats: Vec<&Pod> = format_pods
+        .iter()
+        .filter_map(|bytes| Pod::from_bytes(bytes))
+        .collect();
+    if formats.is_empty() {
         return Err(pw::Error::CreationFailed);
-    };
+    }
     stream.connect(
         Direction::Output,
         None,
         StreamFlags::DRIVER | StreamFlags::ALLOC_BUFFERS,
-        &mut [format],
+        &mut formats,
     )?;
 
     let _commands = commands.attach(mainloop.loop_(), {
@@ -257,6 +318,10 @@ fn stream(
             Command::Queue(index) => {
                 {
                     let mut shared = shared.borrow_mut();
+                    // Captured for a format the consumer has left since.
+                    if !shared.active.contains(&index) {
+                        return;
+                    }
                     // A newer frame replaces one the graph hasn't taken yet; the older
                     // buffer is free again.
                     if let Some(older) = shared.pending.replace(index) {
@@ -278,7 +343,10 @@ fn stream(
 
 /// Hands the next session buffer's memory to a PipeWire buffer being added.
 fn add_buffer(shared: &mut Shared, buffer: *mut pw_sys::pw_buffer) {
-    let index = shared.next;
+    let index = shared.active.start + shared.next;
+    if !shared.active.contains(&index) {
+        return;
+    }
     shared.next += 1;
     let Some((layout, fds)) = shared.setup.buffers.get(index) else {
         return;

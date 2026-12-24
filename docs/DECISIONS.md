@@ -350,3 +350,16 @@ versions; the manifests change for a new major. **Alternatives**: full `x.y.z`
 requirements (every update edits the manifests). **Cost**: the manifests no longer state
 the lowest version the code works with; a minimal-versions resolution could pick a release
 without an API the code uses.
+
+## 2026-12-24 PipeWire gets dmabufs and shared memory, the consumer picks
+
+**Decision** (the user, QA selector): with GPU buffers, `--pipewire` also makes shared-memory
+buffers and offers both formats, dmabufs first; frames are captured into the kind the
+consumer settles on. This extends the 2026-12-12 rule (shm only when the compositor offers
+no dmabufs). **Why**: the one format offered carried the GPU's tiled modifier as mandatory,
+so a consumer that takes only linear or shared memory (isocast, a plain `pipewiresrc`)
+failed with "no more input formats". **Alternatives**: a linear modifier when the compositor
+lists it (consumers of shared memory still fail); a `--shm` flag (the caller has to know its
+consumer, and loses zero-copy for all). **Cost**: four more memfds a stream, whose pages are
+used only once captured into; when a later consumer takes the other kind, a frame already
+asked for in the old kind is dropped, so on a still screen it waits for the next change.

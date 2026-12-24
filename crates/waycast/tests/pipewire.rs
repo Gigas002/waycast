@@ -120,6 +120,11 @@ fn stream(sway: &Sway, home: &Path, args: &[&str]) -> Streaming {
 /// Has `pipewiresrc` take one buffer from `streaming` (a still screen sends one frame:
 /// PipeWire gets each change) and returns what `gst-launch-1.0 -v` printed.
 fn consume(streaming: &Streaming) -> String {
+    consume_as(streaming, "ANY")
+}
+
+/// [`consume`], for a consumer that takes only `caps`.
+fn consume_as(streaming: &Streaming, caps: &str) -> String {
     let runtime = &streaming.runtime;
     let gst = pw("gst-launch-1.0", runtime)
         .args([
@@ -127,6 +132,8 @@ fn consume(streaming: &Streaming) -> String {
             "pipewiresrc",
             "autoconnect=false",
             "num-buffers=1",
+            "!",
+            caps,
             "!",
             "fakesink",
         ])
@@ -218,6 +225,20 @@ fn on_a_gpu_the_stream_offers_the_compositor_s_dmabufs() {
         .unwrap();
     let dump = String::from_utf8_lossy(&dump.stdout);
     assert!(dump.contains("\"modifier\""), "{dump}");
+}
+
+/// Regression test: on a GPU the stream offered only dmabufs, and a consumer that takes
+/// frames in system memory failed with "no more input formats".
+#[test]
+fn on_a_gpu_a_consumer_without_dmabufs_gets_shared_memory() {
+    if !tools_or_skip() {
+        return;
+    }
+    let sway = waycapture_wayland::sway_gpu_or_skip!(ONE);
+    let (_home, home) = testing::temp_home();
+    let streaming = stream(&sway, &home, &[]);
+    let caps = consume_as(&streaming, "video/x-raw");
+    assert!(caps.contains("width=(int)1280"), "{caps}");
 }
 
 #[test]

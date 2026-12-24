@@ -39,8 +39,9 @@ pub trait FrameSink {
     fn pacing(&self) -> Pacing;
 
     /// The stream starts: at `fps`, keeping `crop` of each frame (the whole frame without
-    /// one), in `buffers`. The fds stay open until the sink is dropped; a sink that keeps
-    /// them past this call duplicates them.
+    /// one), in `buffers`: of one kind of memory, or dmabufs then shm for the sink to use
+    /// the kind its consumer takes. The fds stay open until the sink is dropped; a sink that
+    /// keeps them past this call duplicates them.
     ///
     /// # Errors
     ///
