@@ -143,7 +143,8 @@ pub fn raw_stream_format<E>(
 }
 
 /// Makes the session's buffers: GPU memory for a sink that takes it as it is (PipeWire),
-/// shared memory for raw frames, each falling back to the other.
+/// with shared memory after it for a consumer that can't import it; shared memory for raw
+/// frames. Each falls back to the other.
 fn allocate<E>(
     capture: &mut CaptureConnection,
     session: &mut Session,
@@ -160,6 +161,11 @@ fn allocate<E>(
     };
     let gpu_first = pacing == Pacing::Capped || shm.is_none();
     if gpu_first && allocate_gpu(capture, session, count) {
+        if pacing == Pacing::Capped
+            && let Some(format) = shm
+        {
+            session.add_shm(format, count)?;
+        }
         return Ok(());
     }
     match shm {

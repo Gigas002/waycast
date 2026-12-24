@@ -9,7 +9,7 @@ use pipewire::spa::{
         format::{FormatProperties, MediaSubtype, MediaType},
         video::VideoFormat,
     },
-    pod::{Object, Property, PropertyFlags, Value, serialize::PodSerializer},
+    pod::{Object, Pod, Property, PropertyFlags, Value, serialize::PodSerializer},
     sys,
     utils::{Fraction, Id, Rectangle, SpaTypes},
 };
@@ -45,8 +45,8 @@ fn serialize(object: Object) -> Vec<u8> {
         .unwrap_or_default()
 }
 
-/// The one format the stream offers: the buffers' own, at a variable rate up to `fps`, with
-/// the dmabuf's modifier (a consumer that can't import it doesn't link).
+/// A format the stream offers: `layout`'s own, at a variable rate up to `fps`, with a
+/// dmabuf's modifier (a consumer that can't import it takes only a format without one).
 pub(crate) fn format(layout: &BufferLayout, format: PixelFormat, fps: NonZeroU32) -> Vec<u8> {
     let size = layout.size();
     let mut properties = vec![
@@ -92,6 +92,15 @@ pub(crate) fn format(layout: &BufferLayout, format: PixelFormat, fps: NonZeroU32
         type_: SpaTypes::ObjectParamFormat.as_raw(),
         id: ParamType::EnumFormat.as_raw(),
         properties,
+    })
+}
+
+/// Whether the format a consumer settled on is a dmabuf's: it has a modifier.
+pub(crate) fn is_dmabuf(format: &Pod) -> bool {
+    format.as_object().is_ok_and(|object| {
+        object
+            .find_prop(Id(FormatProperties::VideoModifier.as_raw()))
+            .is_some()
     })
 }
 

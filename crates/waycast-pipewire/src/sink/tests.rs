@@ -6,9 +6,10 @@ use std::os::fd::{AsFd, OwnedFd};
 
 use crate::testing::{Consumer, wait_for};
 use crate::{Error, PipeWireSink, pipewire_or_skip};
-use pipewire::spa::sys::SPA_DATA_MemFd;
+use pipewire::spa::sys::{SPA_DATA_DmaBuf, SPA_DATA_MemFd};
 use waycast_core::{
-    BufferLayout, FrameSink, Pacing, PixelFormat, Position, Region, ShmLayout, SinkBuffer, Size,
+    BufferLayout, DmabufLayout, FrameSink, Pacing, PixelFormat, Plane, Position, Region, ShmLayout,
+    SinkBuffer, Size,
 };
 
 fn memfd(bytes: &[u8]) -> OwnedFd {
@@ -162,4 +163,59 @@ fn the_last_frame_goes_again_when_the_stream_restarts() {
     // Its buffer stays kept for the next restart; the other is free to capture into.
     let next = wait_for(|| sink.next_buffer().expect("the stream"));
     assert_ne!(next, first);
+}
+
+/// A tiled dmabuf's layout; a memfd stands in for its memory, which nothing here reads.
+fn tiled() -> BufferLayout {
+    BufferLayout::Dmabuf(DmabufLayout {
+        size: Size::from((4, 2)),
+        fourcc: u32::from_le_bytes(*b"XR24"),
+        modifier: 0x0200_0000_0008_2305,
+        planes: vec![Plane {
+            offset: 0,
+            stride: 16,
+        }],
+    })
+}
+
+/// Regression test: with dmabufs, the stream offered only their format, so a consumer that
+/// can't import their modifier (isocast, a plain `pipewiresrc`) failed with "no more input
+/// formats". Each consumer gets the kind of memory it takes, also one after the other.
+#[test]
+fn a_consumer_gets_the_kind_of_memory_it_takes() {
+    let pipewire = pipewire_or_skip!();
+    let (tiled, shm) = (tiled(), layout());
+    let contents = [[0x11u8; 32], [0x22u8; 32], [0x33u8; 32], [0x44u8; 32]];
+    let fds: Vec<OwnedFd> = contents.iter().map(|c| memfd(c)).collect();
+    let buffers: Vec<SinkBuffer<'_>> = fds
+        .iter()
+        .zip([&tiled, &tiled, &shm, &shm])
+        .map(|(fd, layout)| SinkBuffer {
+            layout,
+            fds: vec![fd.as_fd()],
+        })
+        .collect();
+    let mut sink = PipeWireSink::new().with_remote(pipewire.socket());
+    sink.start(fps(), None, &buffers).expect("start");
+    let node = sink.node_id().expect("a node id");
+
+    for (layout, data_type, indices) in [
+        (&shm, SPA_DATA_MemFd, 2..4),
+        (&tiled, SPA_DATA_DmaBuf, 0..2),
+        (&shm, SPA_DATA_MemFd, 2..4),
+    ] {
+        let consumer = Consumer::connect(&pipewire, node, layout, PixelFormat::Xrgb8888, fps());
+        // A buffer of the format before may still come until the new one is settled.
+        let index = wait_for(|| {
+            sink.next_buffer()
+                .expect("the stream")
+                .filter(|index| indices.contains(index))
+        });
+        sink.frame(index, &[]).expect("send");
+        let got = consumer.next().expect("a frame");
+        assert_eq!(got.data_type, data_type);
+        if data_type == SPA_DATA_MemFd {
+            assert_eq!(got.bytes.as_deref(), Some(&contents[index][..]));
+        }
+    }
 }

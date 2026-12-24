@@ -171,15 +171,31 @@ impl Session {
     ///
     /// [`Error::NoShmFormat`] when the compositor doesn't accept `format`; a memory error.
     pub fn allocate_shm(&mut self, format: PixelFormat, count: usize) -> Result<()> {
+        let buffers = self.shm_buffers(format, count)?;
+        self.replace_buffers(buffers);
+        Ok(())
+    }
+
+    /// Makes `count` shared-memory buffers in `format` after the buffers made before, which
+    /// stay: a sink offers its consumer both kinds.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::allocate_shm`]; the buffers made before stay then too.
+    pub fn add_shm(&mut self, format: PixelFormat, count: usize) -> Result<()> {
+        let buffers = self.shm_buffers(format, count)?;
+        self.buffers.extend(buffers);
+        Ok(())
+    }
+
+    fn shm_buffers(&self, format: PixelFormat, count: usize) -> Result<Vec<Buffer>> {
         if !self.constraints.shm_formats.contains(&format) {
             return Err(Error::NoShmFormat(format!("{format:?}")));
         }
         let qh = self.queue.handle();
-        let buffers = (0..count)
+        (0..count)
             .map(|_| Buffer::shm(&self.shm, &qh, self.constraints.size, format))
-            .collect::<Result<_>>()?;
-        self.replace_buffers(buffers);
-        Ok(())
+            .collect()
     }
 
     /// Makes `count` GPU buffers to capture into, in the first dmabuf format the compositor

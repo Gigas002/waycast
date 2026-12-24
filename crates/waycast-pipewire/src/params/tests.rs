@@ -113,3 +113,11 @@ fn a_meta_names_its_kind_and_size() {
     );
     assert_eq!(value(&meta, sys::SPA_PARAM_META_size), &Value::Int(32));
 }
+
+#[test]
+fn only_a_dmabuf_format_is_a_dmabuf_s() {
+    for (layout, dmabuf) in [(dmabuf(), true), (shm(), false)] {
+        let bytes = format(&layout, PixelFormat::Xrgb8888, fps());
+        assert_eq!(is_dmabuf(Pod::from_bytes(&bytes).expect("a pod")), dmabuf);
+    }
+}

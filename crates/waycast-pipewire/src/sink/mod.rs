@@ -8,10 +8,10 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use pipewire as pw;
-use waycast_core::{FrameSink, Pacing, Region, SinkBuffer};
+use waycast_core::{BufferLayout, FrameSink, Pacing, Region, SinkBuffer};
 
 use crate::Error;
-use crate::stream::{Command, Event, Setup, run};
+use crate::stream::{Command, Event, Offer, Setup, run};
 
 #[cfg(test)]
 mod tests;
@@ -20,7 +20,8 @@ mod tests;
 const START_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Publishes frames as a PipeWire video stream whose buffers are the capture session's
-/// own: dmabufs pass through untouched, shm goes out as memfd buffers.
+/// own: dmabufs pass through untouched, shm goes out as memfd buffers. Given both, it offers
+/// both, and the consumer's choice is what frames are captured into.
 #[derive(Debug)]
 pub struct PipeWireSink {
     remote: Option<PathBuf>,
@@ -106,6 +107,7 @@ impl Running {
                     self.free.push(index);
                     self.asked = false;
                 }
+                Ok(Event::Gone(index)) => self.free.retain(|&free| free != index),
                 Ok(Event::NodeId(_)) => {}
                 Ok(Event::Streaming(streaming)) => self.streaming = streaming,
                 Ok(Event::Failed(e)) => return Err(Error::PipeWire(e)),
@@ -129,13 +131,23 @@ impl FrameSink for PipeWireSink {
         crop: Option<Region>,
         buffers: &[SinkBuffer<'_>],
     ) -> Result<(), Error> {
-        let first = buffers
-            .first()
-            .ok_or_else(|| Error::Buffers("no buffers".into()))?;
-        let format = first
-            .layout
-            .format()
-            .ok_or_else(|| Error::Buffers(format!("unknown pixel format in {:?}", first.layout)))?;
+        if buffers.is_empty() {
+            return Err(Error::Buffers("no buffers".into()));
+        }
+        let mut offers: Vec<Offer> = Vec::new();
+        for (index, buffer) in buffers.iter().enumerate() {
+            let dmabuf = matches!(buffer.layout, BufferLayout::Dmabuf(_));
+            match offers.last_mut() {
+                Some(offer) if offer.dmabuf == dmabuf => offer.buffers.end = index + 1,
+                _ => offers.push(Offer {
+                    dmabuf,
+                    format: buffer.layout.format().ok_or_else(|| {
+                        Error::Buffers(format!("unknown pixel format in {:?}", buffer.layout))
+                    })?,
+                    buffers: index..index + 1,
+                }),
+            }
+        }
         let owned = buffers
             .iter()
             .map(|buffer| {
@@ -153,7 +165,7 @@ impl FrameSink for PipeWireSink {
             name: self.name.clone(),
             fps,
             crop,
-            format,
+            offers,
             buffers: owned,
         };
         let (commands, commands_rx) = pw::channel::channel();
@@ -170,7 +182,7 @@ impl FrameSink for PipeWireSink {
                 Ok(Event::NodeId(id)) => break id,
                 Ok(Event::Streaming(now)) => streaming = now,
                 Ok(Event::Failed(e)) => return Err(Error::PipeWire(e)),
-                Ok(Event::Free(_)) | Err(_) => {
+                Ok(Event::Free(_) | Event::Gone(_)) | Err(_) => {
                     return Err(Error::PipeWire("the stream got no node id".into()));
                 }
             }

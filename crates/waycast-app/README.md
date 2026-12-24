@@ -6,7 +6,8 @@ packed, the region's only) to any `Write` at a constant rate, the last frame rep
 the screen doesn't change; with `egl` (`EglBackend`) or `vulkan` (`VulkanBackend`), a GPU
 reads back frames the compositor only offers as dmabufs, on the compositor's GPU
 (`compositor_render_node`, then `egl_backend` or `vulkan_backend`). With `pipewire` (default), `PipeWireSink` publishes each change as a PipeWire
-stream, dmabufs passed through untouched. `raw_stream_format` is what raw frames look like
+stream, dmabufs passed through untouched, or shared memory for a consumer that can't import
+them. `raw_stream_format` is what raw frames look like
 (`waycast --print-format`).
 
 With `kwin`, `KWinStream` and `KWinTarget` (waycast-wayland's): KWin's own PipeWire stream.
