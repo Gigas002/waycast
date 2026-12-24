@@ -16,7 +16,7 @@ homepage = "https://waycrate.github.io"
 description = "Screencast for Wayland compositors: raw frames or a PipeWire stream."
 keywords = ["screenshot", "wayland", "wlroots", "wayshot"]
 repository = "https://github.com/gigas002/waycast"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 
 [workspace.dependencies]
