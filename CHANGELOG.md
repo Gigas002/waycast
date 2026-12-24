@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- waycast (`--pipewire`): a consumer that asks for another highest frame rate than `--fps`
+  (isocast: its project's) links; it failed with "no more input formats". It gets at most the
+  lower of the two rates.
+
 ## [0.2.1] - 2026-12-24
 
 ### Fixed
