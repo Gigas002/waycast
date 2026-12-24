@@ -219,3 +219,32 @@ fn a_consumer_gets_the_kind_of_memory_it_takes() {
         }
     }
 }
+
+/// Regression test: the stream offered exactly its own rate as the highest, so a consumer
+/// that wants exactly another (isocast: its project's) failed with "no more input formats".
+/// The sink says what rate the consumer takes.
+#[test]
+fn a_consumer_gets_the_highest_rate_it_asks_for() {
+    let pipewire = pipewire_or_skip!();
+    let layout = layout();
+    let fds = [memfd(&[0x11; 32]), memfd(&[0x22; 32])];
+    let buffers: Vec<SinkBuffer<'_>> = fds
+        .iter()
+        .map(|fd| SinkBuffer {
+            layout: &layout,
+            fds: vec![fd.as_fd()],
+        })
+        .collect();
+    for wanted in [24, 144] {
+        let wanted = NonZeroU32::new(wanted).unwrap();
+        let mut sink = PipeWireSink::new().with_remote(pipewire.socket());
+        sink.start(fps(), None, &buffers).expect("start");
+        assert_eq!(sink.max_fps(), None, "no consumer yet");
+        let node = sink.node_id().expect("a node id");
+        let consumer = Consumer::connect(&pipewire, node, &layout, PixelFormat::Xrgb8888, wanted);
+        let index = wait_for(|| sink.next_buffer().expect("the stream"));
+        assert_eq!(sink.max_fps(), Some(wanted));
+        sink.frame(index, &[]).expect("send");
+        consumer.next().expect("a frame");
+    }
+}

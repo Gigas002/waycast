@@ -363,3 +363,13 @@ lists it (consumers of shared memory still fail); a `--shm` flag (the caller has
 consumer, and loses zero-copy for all). **Cost**: four more memfds a stream, whose pages are
 used only once captured into; when a later consumer takes the other kind, a frame already
 asked for in the old kind is dropped, so on a still screen it waits for the next change.
+
+## 2026-12-24 The PipeWire consumer picks the highest frame rate
+
+**Decision** (the user, QA selector): the stream offers any `maxFramerate`, `--fps` as the
+default, and sends at most the lower of `--fps` and what the consumer settles on
+(`FrameSink::max_fps`). **Why**: it offered exactly `--fps`, so a consumer that asks for
+exactly another rate (isocast: its project's 60 against the default 30) failed with "no more
+input formats". **Alternatives**: accept any rate but keep sending at `--fps` (a slower
+consumer gets more frames than it asked for); leave it to the caller's `--fps` (it can't know
+the consumer's rate). **Cost**: a fractional rate is rounded down (23.976 to 23).

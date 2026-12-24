@@ -191,7 +191,8 @@ fn allocate_gpu(_: &mut CaptureConnection, _: &mut Session, _: usize) -> bool {
 
 /// Streams `request` into `sink` until the sink or the session fails: a raw sink (it wants
 /// a constant rate) gets every frame at exactly the rate, the last one repeated while the
-/// screen doesn't change; a stream (capped) gets each change, at most at the rate.
+/// screen doesn't change; a stream (capped) gets each change, at most at the rate
+/// (or the consumer's, when lower).
 ///
 /// # Errors
 ///
@@ -266,6 +267,7 @@ fn capped<S: FrameSink>(
     let mut held: Option<Captured> = None;
     loop {
         let now = Instant::now();
+        limit.set_fps(sink.max_fps().map_or(fps, |max| max.min(fps)));
         if let Some(frame) = held.take() {
             if limit.allow(now) {
                 sink.frame(frame.index, &frame.damage)

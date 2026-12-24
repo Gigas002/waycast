@@ -70,6 +70,8 @@ pub(crate) enum Event {
     /// The stream started (`true`) or stopped streaming: consumers take frames only while
     /// it streams.
     Streaming(bool),
+    /// The most frames a second the format the consumer settled on allows.
+    MaxFps(Option<NonZeroU32>),
     /// The stream failed.
     Failed(String),
 }
@@ -248,6 +250,7 @@ fn stream(
                     };
                     let pod = params::buffers(layout, buffers.len());
                     shared.activate(buffers);
+                    let _ = shared.events.send(Event::MaxFps(params::max_fps(param)));
                     pod
                 };
                 let mut pods: Vec<&Pod> = [&buffers_pod, &header_pod, &crop_pod]

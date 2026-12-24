@@ -36,6 +36,8 @@ struct Running {
     node_id: u32,
     free: Vec<usize>,
     asked: bool,
+    /// The most frames a second the consumer takes, once it settled on a format.
+    max_fps: Option<NonZeroU32>,
     /// Whether the stream streams, as its last event said.
     streaming: bool,
 }
@@ -108,6 +110,7 @@ impl Running {
                     self.asked = false;
                 }
                 Ok(Event::Gone(index)) => self.free.retain(|&free| free != index),
+                Ok(Event::MaxFps(max)) => self.max_fps = max,
                 Ok(Event::NodeId(_)) => {}
                 Ok(Event::Streaming(streaming)) => self.streaming = streaming,
                 Ok(Event::Failed(e)) => return Err(Error::PipeWire(e)),
@@ -182,7 +185,7 @@ impl FrameSink for PipeWireSink {
                 Ok(Event::NodeId(id)) => break id,
                 Ok(Event::Streaming(now)) => streaming = now,
                 Ok(Event::Failed(e)) => return Err(Error::PipeWire(e)),
-                Ok(Event::Free(_) | Event::Gone(_)) | Err(_) => {
+                Ok(Event::Free(_) | Event::Gone(_) | Event::MaxFps(_)) | Err(_) => {
                     return Err(Error::PipeWire("the stream got no node id".into()));
                 }
             }
@@ -194,9 +197,14 @@ impl FrameSink for PipeWireSink {
             node_id,
             free: Vec::new(),
             asked: false,
+            max_fps: None,
             streaming,
         });
         Ok(())
+    }
+
+    fn max_fps(&self) -> Option<NonZeroU32> {
+        self.running.as_ref()?.max_fps
     }
 
     fn next_buffer(&mut self) -> Result<Option<usize>, Error> {

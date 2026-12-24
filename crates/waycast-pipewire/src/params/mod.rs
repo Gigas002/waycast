@@ -7,11 +7,11 @@ use pipewire::spa::{
     param::{
         ParamType,
         format::{FormatProperties, MediaSubtype, MediaType},
-        video::VideoFormat,
+        video::{VideoFormat, VideoInfoRaw},
     },
-    pod::{Object, Pod, Property, PropertyFlags, Value, serialize::PodSerializer},
+    pod::{ChoiceValue, Object, Pod, Property, PropertyFlags, Value, serialize::PodSerializer},
     sys,
-    utils::{Fraction, Id, Rectangle, SpaTypes},
+    utils::{Choice, ChoiceEnum, ChoiceFlags, Fraction, Id, Rectangle, SpaTypes},
 };
 use waycast_core::{BufferLayout, PixelFormat};
 
@@ -45,9 +45,24 @@ fn serialize(object: Object) -> Vec<u8> {
         .unwrap_or_default()
 }
 
-/// A format the stream offers: `layout`'s own, at a variable rate up to `fps`, with a
-/// dmabuf's modifier (a consumer that can't import it takes only a format without one).
+/// A format the stream offers: `layout`'s own, at a variable rate up to the one the consumer
+/// asks for (`fps` when it has no wish), with a dmabuf's modifier (a consumer that can't
+/// import it takes only a format without one).
 pub(crate) fn format(layout: &BufferLayout, format: PixelFormat, fps: NonZeroU32) -> Vec<u8> {
+    let fraction = |num| Fraction { num, denom: 1 };
+    let max_rate = Value::Choice(ChoiceValue::Fraction(Choice(
+        ChoiceFlags::empty(),
+        ChoiceEnum::Range {
+            default: fraction(fps.get()),
+            min: fraction(0),
+            max: fraction(i32::MAX as u32),
+        },
+    )));
+    format_at(layout, format, max_rate)
+}
+
+/// [`format`] with `max_rate` as its highest frame rate.
+pub(crate) fn format_at(layout: &BufferLayout, format: PixelFormat, max_rate: Value) -> Vec<u8> {
     let size = layout.size();
     let mut properties = vec![
         property(
@@ -73,13 +88,7 @@ pub(crate) fn format(layout: &BufferLayout, format: PixelFormat, fps: NonZeroU32
             FormatProperties::VideoFramerate.as_raw(),
             Value::Fraction(Fraction { num: 0, denom: 1 }),
         ),
-        property(
-            FormatProperties::VideoMaxFramerate.as_raw(),
-            Value::Fraction(Fraction {
-                num: fps.get(),
-                denom: 1,
-            }),
-        ),
+        property(FormatProperties::VideoMaxFramerate.as_raw(), max_rate),
     ];
     if let BufferLayout::Dmabuf(dmabuf) = layout {
         properties.push(Property {
@@ -102,6 +111,19 @@ pub(crate) fn is_dmabuf(format: &Pod) -> bool {
             .find_prop(Id(FormatProperties::VideoModifier.as_raw()))
             .is_some()
     })
+}
+
+/// The highest frame rate of the format a consumer settled on, in whole frames a second (at
+/// least 1); `None` when it names none, or 0 (no limit).
+pub(crate) fn max_fps(format: &Pod) -> Option<NonZeroU32> {
+    // PipeWire leaves a settled value in a choice of one, which this parser looks into.
+    let mut info = VideoInfoRaw::new();
+    info.parse(format).ok()?;
+    let max = info.max_framerate();
+    if max.num == 0 {
+        return None;
+    }
+    NonZeroU32::new(max.num.checked_div(max.denom)?.max(1))
 }
 
 /// The buffers: exactly `count` of them, of `layout`'s planes, in its kind of memory.

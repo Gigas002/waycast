@@ -65,6 +65,11 @@ impl RateLimit {
         }
     }
 
+    /// Lets through at most `fps` frames a second from now on, counting from the last one.
+    pub fn set_fps(&mut self, fps: NonZeroU32) {
+        self.interval = Duration::from_secs(1) / fps.get();
+    }
+
     /// Whether a frame may go out at `now`; if so it counts as the last one.
     pub fn allow(&mut self, now: Instant) -> bool {
         if self

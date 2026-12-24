@@ -63,3 +63,13 @@ fn a_held_back_frame_does_not_count() {
     limit.allow(t0 + Duration::from_millis(50));
     assert!(limit.allow(t0 + Duration::from_millis(100)));
 }
+
+#[test]
+fn a_new_rate_counts_from_the_last_frame() {
+    let t0 = Instant::now();
+    let mut limit = RateLimit::new(fps(10));
+    limit.allow(t0);
+    limit.set_fps(fps(4));
+    assert!(!limit.allow(t0 + Duration::from_millis(249)));
+    assert!(limit.allow(t0 + Duration::from_millis(250)));
+}
