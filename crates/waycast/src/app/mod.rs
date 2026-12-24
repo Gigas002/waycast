@@ -156,6 +156,10 @@ impl<W: Write> FrameSink for Announce<'_, W> {
         Ok(())
     }
 
+    fn max_fps(&self) -> Option<std::num::NonZeroU32> {
+        self.inner.max_fps()
+    }
+
     fn next_buffer(&mut self) -> Result<Option<usize>, Self::Error> {
         self.inner.next_buffer()
     }

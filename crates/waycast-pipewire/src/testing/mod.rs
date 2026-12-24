@@ -15,7 +15,11 @@ use std::time::{Duration, Instant};
 use pipewire::{
     self as pw,
     properties::properties,
-    spa::{pod::Pod, sys as spa_sys, utils::Direction},
+    spa::{
+        pod::{Pod, Value},
+        sys as spa_sys,
+        utils::{Direction, Fraction},
+    },
     stream::{StreamFlags, StreamRc, StreamState},
 };
 use waycast_core::{BufferLayout, PixelFormat};
@@ -141,8 +145,8 @@ impl std::fmt::Debug for Consumer {
 }
 
 impl Consumer {
-    /// Connects to `pipewire`, accepting exactly the format the producer offers for
-    /// `layout` in `format` at `fps`, and links itself to node `producer`.
+    /// Connects to `pipewire`, accepting only `layout`'s size and kind of memory in
+    /// `format`, at exactly `fps` as the highest rate, and links itself to node `producer`.
     pub fn connect(
         pipewire: &PipeWire,
         producer: u32,
@@ -150,7 +154,11 @@ impl Consumer {
         format: PixelFormat,
         fps: NonZeroU32,
     ) -> Self {
-        let pod = params::format(layout, format, fps);
+        let max_rate = Value::Fraction(Fraction {
+            num: fps.get(),
+            denom: 1,
+        });
+        let pod = params::format_at(layout, format, max_rate);
         let socket = pipewire.socket();
         let (frames_tx, frames) = mpsc::channel();
         let (control, control_rx) = pw::channel::channel::<Control>();

@@ -53,6 +53,12 @@ pub trait FrameSink {
         buffers: &[SinkBuffer<'_>],
     ) -> Result<(), Self::Error>;
 
+    /// The most frames a second the consumer takes, once it said so: with
+    /// [`Pacing::Capped`], frames come at most at this rate when it's below the stream's.
+    fn max_fps(&self) -> Option<NonZeroU32> {
+        None
+    }
+
     /// The buffer to capture the next frame into, or `None` while every buffer is in use.
     ///
     /// # Errors

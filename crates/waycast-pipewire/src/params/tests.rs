@@ -58,7 +58,18 @@ fn the_format_is_the_buffers_own_at_a_variable_rate() {
     );
     assert_eq!(
         value(&format, FormatProperties::VideoMaxFramerate.as_raw()),
-        &Value::Fraction(Fraction { num: 60, denom: 1 })
+        &Value::Choice(ChoiceValue::Fraction(Choice(
+            ChoiceFlags::empty(),
+            ChoiceEnum::Range {
+                default: Fraction { num: 60, denom: 1 },
+                min: Fraction { num: 0, denom: 1 },
+                max: Fraction {
+                    num: i32::MAX as u32,
+                    denom: 1
+                },
+            }
+        ))),
+        "any rate the consumer asks for"
     );
     assert!(
         !format
@@ -119,5 +130,21 @@ fn only_a_dmabuf_format_is_a_dmabuf_s() {
     for (layout, dmabuf) in [(dmabuf(), true), (shm(), false)] {
         let bytes = format(&layout, PixelFormat::Xrgb8888, fps());
         assert_eq!(is_dmabuf(Pod::from_bytes(&bytes).expect("a pod")), dmabuf);
+    }
+}
+
+#[test]
+fn the_settled_max_rate_is_read_in_whole_frames() {
+    for (num, denom, fps) in [
+        (60, 1, Some(60)),
+        (24000, 1001, Some(23)),
+        (1, 2, Some(1)),
+        (0, 1, None),
+        (60, 0, None),
+    ] {
+        let rate = Value::Fraction(Fraction { num, denom });
+        let bytes = format_at(&shm(), PixelFormat::Xrgb8888, rate);
+        let max = max_fps(Pod::from_bytes(&bytes).expect("a pod"));
+        assert_eq!(max.map(NonZeroU32::get), fps, "{num}/{denom}");
     }
 }

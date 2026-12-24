@@ -17,9 +17,10 @@ stream.
   ```
 
 - `--pipewire`: publishes a PipeWire video stream, prints its node id on stdout and streams
-  each change (at most `--fps` a second) until stopped. The compositor's GPU buffers
-  (dmabufs) pass through untouched when it names its GPU; shared memory goes out as memfd
-  buffers. Never converted.
+  each change (at most `--fps` a second, or the consumer's rate when lower) until
+  stopped. The compositor's GPU buffers (dmabufs) pass through untouched when it names
+  its GPU; a consumer that can't import them gets shared memory, as memfd buffers. Never
+  converted.
 
 `--toplevel IDENTIFIER` streams a window at its own size instead of an output, by the
 identifier the compositor gives it (`wayshot --list-toplevels` lists them); it takes no
