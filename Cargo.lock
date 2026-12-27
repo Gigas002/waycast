@@ -1079,7 +1079,7 @@ dependencies = [
 [[package]]
 name = "waycapture-core"
 version = "0.2.0"
-source = "git+https://github.com/gigas002/waycapture?branch=master#15a55703471e3aae38045b99c1860f281584561d"
+source = "git+https://github.com/gigas002/waycapture?branch=master#5dfdc5ef53839414bcc21b7bc944425f5a3224bd"
 dependencies = [
  "thiserror",
 ]
@@ -1087,7 +1087,7 @@ dependencies = [
 [[package]]
 name = "waycapture-kwin"
 version = "0.2.0"
-source = "git+https://github.com/gigas002/waycapture?branch=master#15a55703471e3aae38045b99c1860f281584561d"
+source = "git+https://github.com/gigas002/waycapture?branch=master#5dfdc5ef53839414bcc21b7bc944425f5a3224bd"
 dependencies = [
  "tempfile",
  "thiserror",
@@ -1098,7 +1098,7 @@ dependencies = [
 [[package]]
 name = "waycapture-wayland"
 version = "0.2.0"
-source = "git+https://github.com/gigas002/waycapture?branch=master#15a55703471e3aae38045b99c1860f281584561d"
+source = "git+https://github.com/gigas002/waycapture?branch=master#5dfdc5ef53839414bcc21b7bc944425f5a3224bd"
 dependencies = [
  "drm",
  "gbm",
